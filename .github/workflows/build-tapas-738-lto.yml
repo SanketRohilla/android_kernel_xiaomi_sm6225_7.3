@@ -76,30 +76,64 @@ jobs:
         with:
           path: ws
 
+      - name: Cache AOSP Clang r584948c & kernel-build-tools prebuilts
+        id: cache-prebuilts
+        uses: actions/cache@v4
+        with:
+          path: prebuilts
+          key: tapas-738-prebuilts-r584948c-kbt2026-${{ runner.os }}-v1
+
       - name: Fetch AOSP Clang r584948c, GNU Make 4.3, and kernel-build-tools (pahole v1.27 / mkfs.erofs 1.8.3)
         run: |
           mkdir -p prebuilts
-          cd prebuilts
 
-          # 1. AOSP Clang r584948c (Clang 22.0.1 + LLD 22.0.1) via sparse checkout
-          git init clang-repo
-          git -C clang-repo remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
-          git -C clang-repo config core.sparseCheckout true
-          echo "clang-r584948c/" > clang-repo/.git/info/sparse-checkout
-          git -C clang-repo fetch --depth=1 origin main
-          git -C clang-repo checkout FETCH_HEAD
+          # 1. AOSP Clang r584948c (Clang 22.0.1 + LLD 22.0.1) on branch main-kernel-2026
+          if [ ! -x "$PWD/prebuilts/clang-repo/clang-r584948c/bin/clang" ] || [ ! -x "$PWD/prebuilts/clang-repo/clang-r584948c/bin/ld.lld" ]; then
+            rm -rf "$PWD/prebuilts/clang-repo"
+            git clone --depth=1 --branch main-kernel-2026 --filter=blob:none --sparse \
+              https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 \
+              "$PWD/prebuilts/clang-repo"
+            git -C "$PWD/prebuilts/clang-repo" sparse-checkout set --cone clang-r584948c
+          fi
 
-          # 2. AOSP kernel-build-tools (pahole v1.27, mkfs.erofs 1.8.3, fsck.erofs)
-          git clone --depth=1 https://android.googlesource.com/kernel/prebuilts/build-tools kbt
+          # 2. AOSP kernel-build-tools (pahole v1.27, mkfs.erofs 1.8.3, fsck.erofs, avbtool)
+          if [ ! -x "$PWD/prebuilts/kbt/linux_musl-x86/bin/pahole" ] || [ ! -x "$PWD/prebuilts/kbt/linux_musl-x86/bin/mkfs.erofs" ]; then
+            rm -rf "$PWD/prebuilts/kbt"
+            git clone --depth=1 --branch main-kernel-2026 --filter=blob:none --sparse \
+              https://android.googlesource.com/kernel/prebuilts/build-tools \
+              "$PWD/prebuilts/kbt"
+            git -C "$PWD/prebuilts/kbt" sparse-checkout set --cone linux_musl-x86
+          fi
 
           # 3. Verify GNU Make 4.3 (ubuntu-24.04 ships 4.3; build fallback if needed)
-          mkdir -p make43/bin
-          if make --version | head -n1 | grep -q "GNU Make 4.3"; then
-            ln -sf "$(command -v make)" make43/bin/make
-          else
-            curl -sSL https://ftp.gnu.org/gnu/make/make-4.3.tar.gz | tar -xz
-            (cd make-4.3 && ./configure --prefix="$PWD/../make43" && make -j"$(nproc)" && make install)
+          mkdir -p "$PWD/prebuilts/make43/bin"
+          if [ ! -x "$PWD/prebuilts/make43/bin/make" ]; then
+            if make --version | head -n1 | grep -q "GNU Make 4.3"; then
+              ln -sf "$(command -v make)" "$PWD/prebuilts/make43/bin/make"
+            else
+              (
+                cd "$PWD/prebuilts"
+                curl -sSL https://ftp.gnu.org/gnu/make/make-4.3.tar.gz | tar -xz
+                cd make-4.3 && ./configure --prefix="$PWD/../make43" && make -j"$(nproc)" && make install
+              )
+            fi
           fi
+
+          # 4. Export toolchain bin/ paths to GITHUB_PATH and verify binaries
+          MAKE43_BIN="$PWD/prebuilts/make43/bin"
+          CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin"
+          KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin"
+          echo "$MAKE43_BIN" >> "$GITHUB_PATH"
+          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+          echo "$KBUILD_TOOLS_BIN" >> "$GITHUB_PATH"
+
+          export PATH="$MAKE43_BIN:$CLANG_BIN:$KBUILD_TOOLS_BIN:$PATH"
+          which clang ld.lld make pahole mkfs.erofs
+          CLANG_VER=$(clang --version | head -n 2)
+          echo "$CLANG_VER"
+          echo "$CLANG_VER" | grep -q "Android"
+          echo "$CLANG_VER" | grep -q "r584948c"
+          ld.lld --version | head -n 1
 
       - name: Build Full LTO (-O2) Kernel, OOT Modules & Universal AnyKernel3 Zip (${{ matrix.variant }})
         env:

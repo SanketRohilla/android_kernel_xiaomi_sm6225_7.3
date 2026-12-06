@@ -29,10 +29,30 @@ LTO_MODE="${LTO_MODE:-full}"
 LOCALVERSION="${LOCALVERSION:--tapas-v1.0}"
 JOBS="${JOBS:-$(nproc)}"
 
+# Auto-detect fetched prebuilts when invoked standalone if env vars are unset
+for _base in "$WS_ROOT/.." "$PWD"; do
+  if [ -z "${CLANG_BIN:-}" ] && [ -x "$_base/prebuilts/clang-repo/clang-r584948c/bin/clang" ]; then
+    CLANG_BIN="$(cd "$_base/prebuilts/clang-repo/clang-r584948c/bin" && pwd)"
+  fi
+  if [ -z "${KBUILD_TOOLS_BIN:-}" ] && [ -x "$_base/prebuilts/kbt/linux_musl-x86/bin/pahole" ]; then
+    KBUILD_TOOLS_BIN="$(cd "$_base/prebuilts/kbt/linux_musl-x86/bin" && pwd)"
+  fi
+  if [ -z "${MAKE43_BIN:-}" ] && [ -x "$_base/prebuilts/make43/bin/make" ]; then
+    MAKE43_BIN="$(cd "$_base/prebuilts/make43/bin" && pwd)"
+  fi
+done
+
 export PATH="${MAKE43_BIN:+$MAKE43_BIN:}${CLANG_BIN:+$CLANG_BIN:}${KBUILD_TOOLS_BIN:+$KBUILD_TOOLS_BIN:}$PATH"
 echo "=== Toolchain Check ==="
+which clang ld.lld make pahole mkfs.erofs
 make --version | head -n 2
-clang --version | head -n 2
+CLANG_VER_STR="$(clang --version | head -n 2)"
+echo "$CLANG_VER_STR"
+if echo "$CLANG_VER_STR" | grep -qi "Ubuntu clang" || ! echo "$CLANG_VER_STR" | grep -q "Android"; then
+  echo "ERROR: Expected AOSP Android clang (r584948c), got: $CLANG_VER_STR" >&2
+  exit 1
+fi
+command -v ld.lld >/dev/null 2>&1 || { echo "ERROR: ld.lld not found in PATH=$PATH" >&2; exit 1; }
 ld.lld --version | head -n 1
 pahole --version
 
