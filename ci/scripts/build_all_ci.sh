@@ -63,8 +63,24 @@ if echo "$CLANG_VER_STR" | grep -qi "Ubuntu clang" || ! echo "$CLANG_VER_STR" | 
   exit 1
 fi
 command -v ld.lld >/dev/null 2>&1 || { echo "ERROR: ld.lld not found in PATH=$PATH" >&2; exit 1; }
+REAL_LD_LLD="$(command -v ld.lld)"
+WRAP_BIN="/tmp/ci_wrap_bin"
+mkdir -p "$WRAP_BIN"
+cat > "$WRAP_BIN/ld.lld" <<EOF
+#!/usr/bin/env bash
+exec "$REAL_LD_LLD" --threads=2 "\$@"
+EOF
+chmod +x "$WRAP_BIN/ld.lld"
+export PATH="$WRAP_BIN:$PATH"
+echo "Wrapped ld.lld: $(command -v ld.lld) -> $REAL_LD_LLD (--threads=2)"
 ld.lld --version | head -n 1
 pahole --version
+
+print_stats() {
+  echo "--- Telemetry ($1) ---"
+  free -h
+  df -h / /mnt 2>/dev/null || df -h /
+}
 
 # Wire BakaSU Kconfig/source symlink (required by drivers/Kconfig even when CONFIG_KSU=n)
 if [ -d "$BAKASU/kernel" ]; then
@@ -145,12 +161,14 @@ esac
 make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= olddefconfig
 
 echo "=== Phase 2: Build GKI Image & in-tree modules ($VAR_LABEL / $LTO_SUFFIX) ==="
+print_stats "Phase 2 start"
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j"$BUILD_JOBS" \
   all || true
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j1 \
   Image modules
+print_stats "Phase 2 end"
 
 KREL=$(cat "$OUT/include/config/kernel.release")
 echo "kernel.release=$KREL"
@@ -158,24 +176,29 @@ EXPECTED_KREL="7.3.8${LOCALVERSION}"
 [ "$KREL" = "$EXPECTED_KREL" ] || { echo "MISMATCH: $KREL != $EXPECTED_KREL"; exit 1; }
 
 echo "=== Phase 3: Build soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
+print_stats "Phase 3 start"
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$SOC" \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   NOSTDINC_FLAGS="-nostdinc -I$SOC/include -I$SOC/include/uapi -I$SOC/arch/arm64/include" \
   KCFLAGS="-Wno-error -Werror=incompatible-function-pointer-types -include $SOC/gen/autoconf_vendor.h -I$COMMON -Wno-missing-prototypes -Wno-missing-declarations" \
   modules 2>&1 | tee "$LOGDIR/soc.log"
 find "$SOC" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
+find "$SOC" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
 
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/tapas-extra" \
   SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types" modules 2>&1 | tee "$LOGDIR/tapas_extra.log"
 find "$VENDOR/tapas-extra" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
+find "$VENDOR/tapas-extra" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
 
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/xiaomi/adsprpc-515" \
   SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types -include $ASSETS/tp-autoconf.h" modules 2>&1 | tee "$LOGDIR/adsprpc.log"
 find "$VENDOR/xiaomi/adsprpc-515" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
+find "$VENDOR/xiaomi/adsprpc-515" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
+print_stats "Phase 3 end"
 
 echo "=== Phase 4: Build all 13 techpacks ==="
 TPCONF="$ASSETS/tp-autoconf.h"
@@ -209,7 +232,12 @@ for entry in "${REPOS[@]}"; do
   vars=${vars//%D/$D}; vars=${vars//%P/$P}
   incs=${incs//%D/$D}; incs=${incs//%P/$P}
   EI=""; for i in $incs; do EI="$EI -I$i"; done
-  if ! run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$BUILD_JOBS" modules \
+  TP_JOBS="$BUILD_JOBS"
+  if [ "$name" = "wlan" ] && [ "$TP_JOBS" -gt 2 ]; then
+    TP_JOBS=2
+  fi
+  print_stats "Phase 4:$name start (j=$TP_JOBS)"
+  if ! run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$TP_JOBS" modules \
     KERNEL_SRC="$COMMON" KERNEL_ROOT="$COMMON" \
     KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
     CONFIG_ARCH_KHAJE=y KBUILD_EXTRA_SYMBOLS="$SYMS" \
@@ -225,6 +253,8 @@ for entry in "${REPOS[@]}"; do
     mv -f "$TPMODS/wlan.ko" "$TPMODS/qca_cld3_wlan.ko"
   fi
   echo "  built $name: $(find "$D" -name '*.ko' | wc -l) .ko"
+  find "$D" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
+  print_stats "Phase 4:$name end"
 done
 
 echo "=== Phase 5: Gate 2 (0 brk #0x55, 0 pointer warnings, exact vermagic) ==="

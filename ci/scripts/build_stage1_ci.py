@@ -62,7 +62,9 @@ def main():
                 if not fn.endswith(".ko") or is_test_module(fn):
                     continue
                 n = norm_name(fn)
-                if n in EXCLUDE_GKI_MODS or n in candidates:
+                if src_dir == args.kout and n in EXCLUDE_GKI_MODS:
+                    continue
+                if n in candidates:
                     continue
                 candidates[n] = os.path.join(r, fn)
 
