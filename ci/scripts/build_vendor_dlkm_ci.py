@@ -35,7 +35,7 @@ def main():
     ap.add_argument("--soc", required=True)
     ap.add_argument("--payload", required=True)
     ap.add_argument("--tpmods", required=True)
-    ap.add_argument("--oplus-mods", required=True)
+    ap.add_argument("--qcom-mods", required=True)
     ap.add_argument("--vendor-dir", required=True)
     ap.add_argument("--assets", required=True)
     ap.add_argument("--strip", required=True)
@@ -82,7 +82,7 @@ def main():
     cmd = ["python3", "-I", args.check_modules, "--kernelrelease", krel,
            "--symvers", gki_sv, "--symvers", os.path.join(args.soc, "Module.symvers")]
     seen = set()
-    for base in [args.oplus_mods, args.vendor_dir]:
+    for base in [args.qcom_mods, args.vendor_dir]:
         for r, _ds, fs in os.walk(base):
             if "Module.symvers" in fs:
                 sv = os.path.join(r, "Module.symvers")

@@ -698,13 +698,13 @@ static int oplus_bcl_write_vbat_tz(struct bcl_device *bcl_perph, int trip_id, in
 	convert_vbat_to_vcmp_val(bcl_perph->desc, temp, &val);
 	ret = bcl_write_register(bcl_perph, addr, val);
 	if (ret < 0) {
-		pr_err("oplus_bcl_write_vbat_tz fail to set vbat regs, err: %d\n", ret);
+		pr_err("vendor_bcl_write_vbat_tz fail to set vbat regs, err: %d\n", ret);
 		goto exit;
 	}
 	if (bcl_perph->desc->vbat_zone_enabled)
 		blocking_notifier_call_chain(&bcl_pmic5_notifier, trip_id, (void *)&temp);
 
-	pr_debug("oplus_bcl_write_vbat_tz trip_id: %d, vbat:%d mV\n", trip_id, temp);
+	pr_debug("vendor_bcl_write_vbat_tz trip_id: %d, vbat:%d mV\n", trip_id, temp);
 
 exit:
 	return ret;

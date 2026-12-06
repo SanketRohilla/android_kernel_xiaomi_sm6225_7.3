@@ -681,7 +681,7 @@ config SM_VIDEOCC_8250
 config SM_VIDEOCC_8350
 	tristate "SM8350 Video Clock Controller"
 	depends on ARM64 || COMPILE_TEST
-	# k618: select SM_GCC_8350 (a loop with 6.12's own Kconfig)
+	# k73: select SM_GCC_8350 (a loop with 6.12's own Kconfig)
 	select QCOM_GDSC
 	help
 	  Support for the video clock controller on SM8350 devices.
@@ -8424,7 +8424,7 @@ config QCOM_SPMI_TEMP_ALARM
 
 config QCOM_LMH
 	tristate "Qualcomm Limits Management Hardware"
-	depends on ARCH_QCOM  # k618: a loop with 6.12's own Kconfig
+	depends on ARCH_QCOM  # k73: a loop with 6.12's own Kconfig
 	help
 	  This enables initialization of Qualcomm limits management
 	  hardware(LMh). LMh allows for hardware-enforced mitigation for cpus based on
@@ -10246,7 +10246,7 @@ config ZSMALLOC_NO_ZONE_NORMAL
 
 endmenu
 
-# k618: this directory has an option of ours in it
+# k73: this directory has an option of ours in it
 
 # from Xiaomi's 13 Pro tree (5.15)
 config PWM_QTI_LPG
@@ -10259,7 +10259,7 @@ config PWM_QTI_LPG
 	  variable duty cycle or in LUT (Look up table) mode to output PWM
 	  signal with a modulated amplitude.
 
-# k618: this directory has an option of ours in it
+# k73: this directory has an option of ours in it
 
 # from Xiaomi's 13 Pro tree (5.15)
 config MSM_TMECOM_QMP

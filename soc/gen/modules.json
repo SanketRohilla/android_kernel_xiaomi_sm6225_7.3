@@ -487,14 +487,14 @@
    },
    "CONFIG_OPLUS_FEATURE_MM_BOOSTPOOL": {
     "true": [
-     "drivers/dma-buf/heaps/mm_boost_pool/oplus_boost_pool.c",
-     "drivers/dma-buf/heaps/mm_boost_pool/oplus_boost_pool.h",
+     "drivers/dma-buf/heaps/mm_boost_pool/vendor_boost_pool.c",
+     "drivers/dma-buf/heaps/mm_boost_pool/vendor_boost_pool.h",
      "drivers/dma-buf/heaps/mm_boost_pool/trace_dma_buf.h"
     ]
    },
    "CONFIG_OPLUS_FEATURE_MM_TA_CMA_RSV": {
     "true": [
-     "drivers/dma-buf/heaps/mm_boost_pool/oplus_mm_cma_rsv.h"
+     "drivers/dma-buf/heaps/mm_boost_pool/vendor_mm_cma_rsv.h"
     ]
    }
   },

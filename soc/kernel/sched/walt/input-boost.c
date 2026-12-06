@@ -23,7 +23,7 @@
 #endif
 
 #if IS_ENABLED(CONFIG_OPLUS_OMRG)
-#include <linux/oplus_omrg.h>
+#include <linux/vendor_omrg.h>
 #endif
 #endif
 #include "walt.h"

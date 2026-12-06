@@ -34,17 +34,17 @@
 #include <linux/sched/clock.h>
 #include <linux/qcom_scmi_vendor.h>
 /*
- * k618: which CPUCP protocol this driver speaks. The unified Qualcomm vendor protocol
+ * k73: which CPUCP protocol this driver speaks. The unified Qualcomm vendor protocol
  * (CONFIG_QTI_SCMI_VENDOR_PROTOCOL), as OnePlus built it; or, without it, kalama's 5.15
  * memory-latency protocol (CONFIG_QTI_SCMI_MEMLAT_PROTOCOL: memlat_vendor.ko, with memlat_scmi.ko
  * as its client) through the translation before configure_cpucp_common_events(); with neither,
  * HLOS sampling only.
  */
 #if IS_ENABLED(CONFIG_QTI_SCMI_VENDOR_PROTOCOL)
-#define K618_MEMLAT_CPUCP
+#define K73_MEMLAT_CPUCP
 #elif IS_ENABLED(CONFIG_QTI_SCMI_MEMLAT_PROTOCOL)
-#define K618_MEMLAT_CPUCP
-#define K618_MEMLAT_KALAMA
+#define K73_MEMLAT_CPUCP
+#define K73_MEMLAT_KALAMA
 #include <linux/scmi_memlat.h>
 #endif
 #include <linux/cpu_phys_log_map.h>
@@ -1491,10 +1491,10 @@ static inline bool should_enable_memlat_fp(void)
 	return false;
 }
 
-#ifdef K618_MEMLAT_CPUCP
-#ifdef K618_MEMLAT_KALAMA
+#ifdef K73_MEMLAT_CPUCP
+#ifdef K73_MEMLAT_KALAMA
 /*
- * k618: kalama's CPUCP firmware -- the 13 Pro's -- has the 5.15 memory-latency protocol on SCMI
+ * k73: kalama's CPUCP firmware -- the 13 Pro's -- has the 5.15 memory-latency protocol on SCMI
  * protocol 0x80, the id this driver's unified Qualcomm vendor protocol uses as well. The unified
  * one sends each parameter in a SET_PARAM / GET_PARAM / START_ACTIVITY / STOP_ACTIVITY message
  * (0x10-0x13: algorithm string, parameter id, payload); kalama's has one message per parameter,
@@ -1508,13 +1508,13 @@ static inline bool should_enable_memlat_fp(void)
  * sample period at init, and the debug nodes (cpucp_log_level, flush_cpucp_log,
  * hlos_cpucp_offset) work again -- what the 5.15 kernel does with it.
  */
-static const struct scmi_memlat_vendor_ops *k618_memlat_ops;
+static const struct scmi_memlat_vendor_ops *k73_memlat_ops;
 
 /*
  * 5.15's map has u32 rows of CPU MHz and memory kHz -- struct cpufreq_memfreq_map as it is -- where
  * this driver's message has u16 rows in MHz: hand the monitor's own table over, as 5.15 did.
  */
-static int k618_memlat_freq_map(const struct scmi_protocol_handle *ph,
+static int k73_memlat_freq_map(const struct scmi_protocol_handle *ph,
 				const struct map_param_msg *m)
 {
 	struct memlat_group *grp;
@@ -1526,19 +1526,19 @@ static int k618_memlat_freq_map(const struct scmi_protocol_handle *ph,
 	if (!grp || m->mon_idx >= grp->num_inited_mons)
 		return -EINVAL;
 	mon = &grp->mons[m->mon_idx];
-	return k618_memlat_ops->freq_map(ph, grp->hw_type, mon->index,
+	return k73_memlat_ops->freq_map(ph, grp->hw_type, mon->index,
 					 mon->freq_map_len, mon->freq_map);
 }
 
-#define K618_NEED(type) do {				\
+#define K73_NEED(type) do {				\
 	if (!buf || size < sizeof(type))		\
 		return -EINVAL;				\
 } while (0)
 
-static int k618_memlat_set_param(const struct scmi_protocol_handle *ph, void *buf,
+static int k73_memlat_set_param(const struct scmi_protocol_handle *ph, void *buf,
 				 u64 algo_str, u32 param_id, size_t size)
 {
-	const struct scmi_memlat_vendor_ops *o = k618_memlat_ops;
+	const struct scmi_memlat_vendor_ops *o = k73_memlat_ops;
 	const struct scalar_param_msg *s = buf;
 	const struct node_msg *n = buf;
 	const struct ev_map_msg *e = buf;
@@ -1548,32 +1548,32 @@ static int k618_memlat_set_param(const struct scmi_protocol_handle *ph, void *bu
 
 	switch (param_id) {
 	case MEMLAT_SET_LOG_LEVEL:
-		K618_NEED(u32);
+		K73_NEED(u32);
 		return o->set_log_level(ph, *(const u32 *)buf);
 	case MEMLAT_FLUSH_LOGBUF:
 		return o->flush_cpucp_log(ph);
 	case MEMLAT_SAMPLE_MS:
-		K618_NEED(u32);
+		K73_NEED(u32);
 		return o->sample_ms(ph, *(const u32 *)buf);
 	case MEMLAT_SET_MEM_GROUP:
-		K618_NEED(*n);
+		K73_NEED(*n);
 		return o->set_mem_grp(ph, n->cpumask, n->hw_type);
 	case MEMLAT_SET_MONITOR:
-		K618_NEED(*n);
+		K73_NEED(*n);
 		return o->set_mon(ph, n->cpumask, n->hw_type, n->mon_type, n->mon_idx,
 				  n->mon_name);
 	case MEMLAT_SET_COMMON_EV_MAP:
-		K618_NEED(*e);
+		K73_NEED(*e);
 		return o->set_common_ev_map(ph, (void *)e->cid, e->num_evs);
 	case MEMLAT_SET_GRP_EV_MAP:
-		K618_NEED(*e);
+		K73_NEED(*e);
 		return o->set_grp_ev_map(ph, e->hw_type, (void *)e->cid, e->num_evs);
 	case MEMLAT_MON_FREQ_MAP:
-		K618_NEED(struct map_param_msg);
-		return k618_memlat_freq_map(ph, buf);
+		K73_NEED(struct map_param_msg);
+		return k73_memlat_freq_map(ph, buf);
 	}
 
-	K618_NEED(*s);
+	K73_NEED(*s);
 	switch (param_id) {
 	case MEMLAT_ADAPTIVE_LOW_FREQ:
 		return o->adaptive_low_freq(ph, s->hw_type, s->mon_idx, s->val);
@@ -1607,10 +1607,10 @@ static int k618_memlat_set_param(const struct scmi_protocol_handle *ph, void *bu
 	return -EOPNOTSUPP;
 }
 
-static int k618_memlat_get_param(const struct scmi_protocol_handle *ph, void *buf,
+static int k73_memlat_get_param(const struct scmi_protocol_handle *ph, void *buf,
 				 u64 algo_str, u32 param_id, size_t tx_size, size_t rx_size)
 {
-	const struct scmi_memlat_vendor_ops *o = k618_memlat_ops;
+	const struct scmi_memlat_vendor_ops *o = k73_memlat_ops;
 	const struct scalar_param_msg *s = buf;
 	u32 val;
 	int ret;
@@ -1639,31 +1639,31 @@ static int k618_memlat_get_param(const struct scmi_protocol_handle *ph, void *bu
 	return -EOPNOTSUPP;
 }
 
-static int k618_memlat_start(const struct scmi_protocol_handle *ph, void *buf, u64 algo_str,
+static int k73_memlat_start(const struct scmi_protocol_handle *ph, void *buf, u64 algo_str,
 			     u32 param_id, size_t size)
 {
-	if (!k618_memlat_ops || algo_str != MEMLAT_ALGO_STR || param_id != MEMLAT_START_TIMER)
+	if (!k73_memlat_ops || algo_str != MEMLAT_ALGO_STR || param_id != MEMLAT_START_TIMER)
 		return -EINVAL;
-	return k618_memlat_ops->start_timer(ph);
+	return k73_memlat_ops->start_timer(ph);
 }
 
-static int k618_memlat_stop(const struct scmi_protocol_handle *ph, void *buf, u64 algo_str,
+static int k73_memlat_stop(const struct scmi_protocol_handle *ph, void *buf, u64 algo_str,
 			    u32 param_id, size_t size)
 {
-	if (!k618_memlat_ops || algo_str != MEMLAT_ALGO_STR || param_id != MEMLAT_STOP_TIMER)
+	if (!k73_memlat_ops || algo_str != MEMLAT_ALGO_STR || param_id != MEMLAT_STOP_TIMER)
 		return -EINVAL;
-	return k618_memlat_ops->stop_timer(ph);
+	return k73_memlat_ops->stop_timer(ph);
 }
 
-static const struct qcom_scmi_vendor_ops k618_memlat_vendor_ops = {
-	.set_param	= k618_memlat_set_param,
-	.get_param	= k618_memlat_get_param,
-	.start_activity	= k618_memlat_start,
-	.stop_activity	= k618_memlat_stop,
+static const struct qcom_scmi_vendor_ops k73_memlat_vendor_ops = {
+	.set_param	= k73_memlat_set_param,
+	.get_param	= k73_memlat_get_param,
+	.start_activity	= k73_memlat_start,
+	.stop_activity	= k73_memlat_stop,
 };
 
 /* kalama's protocol 0x80 through memlat_vendor's ops, presented as the unified protocol's */
-static const struct qcom_scmi_vendor_ops *k618_memlat_get_ops(struct scmi_device *sdev,
+static const struct qcom_scmi_vendor_ops *k73_memlat_get_ops(struct scmi_device *sdev,
 							      struct scmi_protocol_handle **ph)
 {
 	const struct scmi_memlat_vendor_ops *ops;
@@ -1671,10 +1671,10 @@ static const struct qcom_scmi_vendor_ops *k618_memlat_get_ops(struct scmi_device
 	ops = sdev->handle->devm_protocol_get(sdev, SCMI_PROTOCOL_MEMLAT, ph);
 	if (IS_ERR(ops))
 		return ERR_CAST(ops);
-	k618_memlat_ops = ops;
-	return &k618_memlat_vendor_ops;
+	k73_memlat_ops = ops;
+	return &k73_memlat_vendor_ops;
 }
-#endif /* K618_MEMLAT_KALAMA */
+#endif /* K73_MEMLAT_KALAMA */
 
 static int configure_cpucp_common_events(void)
 {
@@ -1882,7 +1882,7 @@ static int configure_cpucp_mon(struct memlat_mon *mon)
 	return ret;
 }
 
-#ifdef K618_MEMLAT_KALAMA
+#ifdef K73_MEMLAT_KALAMA
 int cpucp_memlat_init(struct scmi_device *sdev);
 int cpucp_memlat_init(struct scmi_device *sdev)
 #else
@@ -1899,14 +1899,14 @@ static int cpucp_memlat_init(struct scmi_device *sdev)
 	if (!sdev || !sdev->handle)
 		return -EINVAL;
 
-#ifdef K618_MEMLAT_KALAMA
+#ifdef K73_MEMLAT_KALAMA
 	/*
-	 * k618: called from memlat_scmi's SCMI probe, which can come before the last monitor:
+	 * k73: called from memlat_scmi's SCMI probe, which can come before the last monitor:
 	 * defer until all are in (memlat_mon_probe calls it only then on the unified path)
 	 */
 	if (!memlat_data || !memlat_data->inited)
 		return -EPROBE_DEFER;
-	ops = k618_memlat_get_ops(sdev, &ph);
+	ops = k73_memlat_get_ops(sdev, &ph);
 #else
 	ops = sdev->handle->devm_protocol_get(sdev, QCOM_SCMI_VENDOR_PROTOCOL, &ph);
 #endif
@@ -1973,7 +1973,7 @@ memlat_unlock:
 	mutex_unlock(&memlat_lock);
 	return ret;
 }
-#ifdef K618_MEMLAT_KALAMA
+#ifdef K73_MEMLAT_KALAMA
 EXPORT_SYMBOL_GPL(cpucp_memlat_init);
 #endif
 #endif

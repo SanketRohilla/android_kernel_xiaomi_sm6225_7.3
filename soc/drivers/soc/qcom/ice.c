@@ -326,7 +326,7 @@ static int translate_hwkm_slot(struct qcom_ice *ice, int slot)
 
 #if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI) || IS_ENABLED(CONFIG_MMC_CRYPTO_QTI)
 /*
- * k618: the phone's own 5.15 driver (hwkm.c, qti_hwkm_set_tpkey) prepares the key-manager slave
+ * k73: the phone's own 5.15 driver (hwkm.c, qti_hwkm_set_tpkey) prepares the key-manager slave
  * of the inline crypto engine once, before its first wrapped key: receive mode on, the trust
  * management engine asked through tmecom-intf to hand its key to the slave, receive mode off. This
  * release's driver has no such step, and without it the firmware refuses every wrapped key with
@@ -340,27 +340,27 @@ static int translate_hwkm_slot(struct qcom_ice *ice, int slot)
  * hundred milliseconds of this point would otherwise lose exactly the lines that say why (the
  * probe's own copy runs every 250 ms).
  */
-unsigned int k618_probe_flush(unsigned int spin_ms);	/* the test probe's, when it is loaded */
+unsigned int k73_probe_flush(unsigned int spin_ms);	/* the test probe's, when it is loaded */
 
-static void k618_ice_flush(void)
+static void k73_ice_flush(void)
 {
-	unsigned int (*f)(unsigned int) = symbol_get(k618_probe_flush);
+	unsigned int (*f)(unsigned int) = symbol_get(k73_probe_flush);
 
 	if (f) {
 		f(200);
-		symbol_put(k618_probe_flush);
+		symbol_put(k73_probe_flush);
 	}
 }
 
-#define K618_HWKM_TPKEY_RECEIVE_CTL	0x101C
-#define K618_HWKM_TPKEY_RECEIVE_STATUS	0x1020
-#define K618_HWKM_TPKEY_EN		BIT(8)
-#define K618_HWKM_TPKEY_VAL		0x18C
+#define K73_HWKM_TPKEY_RECEIVE_CTL	0x101C
+#define K73_HWKM_TPKEY_RECEIVE_STATUS	0x1020
+#define K73_HWKM_TPKEY_EN		BIT(8)
+#define K73_HWKM_TPKEY_VAL		0x18C
 
-static DEFINE_MUTEX(k618_setup_lock);
-static bool k618_setup_done;
+static DEFINE_MUTEX(k73_setup_lock);
+static bool k73_setup_done;
 
-static int k618_ice_hwkm_setup(struct qcom_ice *ice)
+static int k73_ice_hwkm_setup(struct qcom_ice *ice)
 {
 	uint32_t (*send)(struct tme_ext_err_info *err_info);
 	struct tme_ext_err_info info = {0};
@@ -369,20 +369,20 @@ static int k618_ice_hwkm_setup(struct qcom_ice *ice)
 
 	if (!ice->use_hwkm)
 		return 0;
-	mutex_lock(&k618_setup_lock);
+	mutex_lock(&k73_setup_lock);
 	status = 0;
-	if (k618_setup_done)
+	if (k73_setup_done)
 		goto unlock;
 	send = symbol_get(tme_hwkm_master_broadcast_transportkey);
 	if (!send) {
-		pr_err("k618_ice: tmecom-intf is not loaded, key-manager setup not done\n");
+		pr_err("k73_ice: tmecom-intf is not loaded, key-manager setup not done\n");
 		status = -EPROBE_DEFER;
 		goto unlock;
 	}
-	ctl = qcom_ice_readl(ice, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_CTL));
-	qcom_ice_writel(ice, ctl & ~K618_HWKM_TPKEY_EN, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_CTL));
+	ctl = qcom_ice_readl(ice, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_CTL));
+	qcom_ice_writel(ice, ctl & ~K73_HWKM_TPKEY_EN, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_CTL));
 	wmb();
-	qcom_ice_writel(ice, K618_HWKM_TPKEY_VAL, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_CTL));
+	qcom_ice_writel(ice, K73_HWKM_TPKEY_VAL, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_CTL));
 	wmb();
 	/* as the 5.15 driver: the engine may not be ready yet, which it says with -ENODEV/-EAGAIN */
 	do {
@@ -392,16 +392,16 @@ static int k618_ice_hwkm_setup(struct qcom_ice *ice)
 		usleep_range(8000, 12000);
 	} while (++tries < 1000);
 	symbol_put(tme_hwkm_master_broadcast_transportkey);
-	pr_info("k618_ice: key-manager setup %d after %d retries, receive status 0x%x\n", status, tries,
-		qcom_ice_readl(ice, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_STATUS)));
-	ctl = qcom_ice_readl(ice, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_CTL));
-	qcom_ice_writel(ice, ctl & ~K618_HWKM_TPKEY_EN, HWKM_OFFSET(K618_HWKM_TPKEY_RECEIVE_CTL));
+	pr_info("k73_ice: key-manager setup %d after %d retries, receive status 0x%x\n", status, tries,
+		qcom_ice_readl(ice, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_STATUS)));
+	ctl = qcom_ice_readl(ice, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_CTL));
+	qcom_ice_writel(ice, ctl & ~K73_HWKM_TPKEY_EN, HWKM_OFFSET(K73_HWKM_TPKEY_RECEIVE_CTL));
 	wmb();
 	if (!status)
-		k618_setup_done = true;
+		k73_setup_done = true;
 unlock:
-	mutex_unlock(&k618_setup_lock);
-	k618_ice_flush();
+	mutex_unlock(&k73_setup_lock);
+	k73_ice_flush();
 	return status;
 }
 
@@ -414,7 +414,7 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice,
 	union crypto_cfg cfg;
 	struct qtee_shm shm;
 
-	err = k618_ice_hwkm_setup(ice);
+	err = k73_ice_hwkm_setup(ice);
 	if (err)
 		return err;
 
@@ -462,7 +462,7 @@ static int qcom_ice_program_wrapped_key(struct qcom_ice *ice,
 	if (err) {
 		pr_err("%s:SCM call Error: 0x%x slot %d (hwkm=%d)\n",
 		       __func__, err, slot, ice->use_hwkm);
-		k618_ice_flush();
+		k73_ice_flush();
 		return err;
 	}
 
@@ -633,19 +633,19 @@ free_key:
 EXPORT_SYMBOL_GPL(qcom_ice_derive_sw_secret);
 
 /*
- * k618: kalama's devicetree (written for 5.15) gives the inline crypto engine as "ufs_ice" and its
+ * k73: kalama's devicetree (written for 5.15) gives the inline crypto engine as "ufs_ice" and its
  * key manager as "ufs_ice_hwkm", right behind it; this driver wants one range "ice" with the key
  * manager at QCOM_ICE_HWKM_REG_OFFSET. Join the two when they are laid out that way.
  */
-static bool k618_ufs_ice = true;
-module_param(k618_ufs_ice, bool, 0444);
-MODULE_PARM_DESC(k618_ufs_ice, "use kalama's ufs_ice + ufs_ice_hwkm ranges (5.15-era devicetree)");
+static bool k73_ufs_ice = true;
+module_param(k73_ufs_ice, bool, 0444);
+MODULE_PARM_DESC(k73_ufs_ice, "use kalama's ufs_ice + ufs_ice_hwkm ranges (5.15-era devicetree)");
 
-static struct resource *k618_ice_legacy_res(struct platform_device *pdev, struct resource *out)
+static struct resource *k73_ice_legacy_res(struct platform_device *pdev, struct resource *out)
 {
 	struct resource *ice, *hwkm;
 
-	if (!k618_ufs_ice)
+	if (!k73_ufs_ice)
 		return NULL;
 	ice = platform_get_resource_byname(pdev, IORESOURCE_MEM, "ufs_ice");
 	if (!ice)
@@ -702,8 +702,8 @@ static struct qcom_ice *qcom_ice_create(struct device *dev,
 
 	engine->use_hwkm = of_property_read_bool(dev->of_node,
 						 "qcom,ice-use-hwkm") ||
-			   /* k618: kalama's DT says so by naming the key manager's range */
-			   (k618_ufs_ice &&
+			   /* k73: kalama's DT says so by naming the key manager's range */
+			   (k73_ufs_ice &&
 			    of_property_match_string(dev->of_node, "reg-names", "ufs_ice_hwkm") >= 0);
 
 	if (!qcom_ice_check_supported(engine))
@@ -733,7 +733,7 @@ struct qcom_ice *of_qcom_ice_get(struct device *dev)
 	struct qcom_ice *ice;
 	struct device_node *node;
 	struct resource *res;
-	struct resource k618_res;
+	struct resource k73_res;
 	void __iomem *base;
 
 	if (!dev || !dev->of_node)
@@ -745,9 +745,9 @@ struct qcom_ice *of_qcom_ice_get(struct device *dev)
 	 * range called 'ice' it provides.
 	 */
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "ice");
-	if (!res && k618_ice_legacy_res(pdev, &k618_res)) {
-		/* k618: the joined range spans two of the device's own resources: map, do not request */
-		base = devm_ioremap(&pdev->dev, k618_res.start, resource_size(&k618_res));
+	if (!res && k73_ice_legacy_res(pdev, &k73_res)) {
+		/* k73: the joined range spans two of the device's own resources: map, do not request */
+		base = devm_ioremap(&pdev->dev, k73_res.start, resource_size(&k73_res));
 		if (!base)
 			return ERR_PTR(-ENOMEM);
 		return qcom_ice_create(&pdev->dev, base);

@@ -16,7 +16,7 @@
 #include <linux/soc/qcom/qti_pmic_glink.h>
 
 #ifdef OPLUS_FEATURE_CHG_BASIC
-#include <soc/oplus/system/boot_mode.h>
+#include <soc/vendor/system/boot_mode.h>
 #endif
 
 #define MSG_OWNER_CHG_ULOG		32778

@@ -8,7 +8,7 @@
 #include <linux/dma-buf.h>
 #include "hab_grantable.h"
 /* 6.18 has no nth_page(): the memmap is contiguous */
-#define __k618_nth_page(page, n) ((page) + (n))
+#define __k73_nth_page(page, n) ((page) + (n))
 
 #define VFIO_DEV_DT_NAME "vfio_"
 
@@ -412,15 +412,15 @@ static int habmem_compress_pfns(
 
 			page = sg_page(s);
 			if (j == 0) {
-				pfns->first_pfn = page_to_pfn(__k618_nth_page(page, page_offset));
+				pfns->first_pfn = page_to_pfn(__k73_nth_page(page, page_offset));
 			} else {
 				pfns->region[j-1].space =
-					page_to_pfn(__k618_nth_page(page, 0)) -
+					page_to_pfn(__k73_nth_page(page, 0)) -
 					page_to_pfn(pre_page) - 1;
 				pr_debug("j %d, space %d, ppfn %lu, pfn %lu\n",
 					j, pfns->region[j-1].space,
 					page_to_pfn(pre_page),
-					page_to_pfn(__k618_nth_page(page, 0)));
+					page_to_pfn(__k73_nth_page(page, 0)));
 			}
 
 			pfns->region[j].size = spage_size - page_offset;
@@ -431,7 +431,7 @@ static int habmem_compress_pfns(
 			}
 
 			page_count -= pfns->region[j].size;
-			pre_page = __k618_nth_page(page, pfns->region[j].size - 1);
+			pre_page = __k73_nth_page(page, pfns->region[j].size - 1);
 			page_offset = 0;
 			j++;
 		}

@@ -8,7 +8,7 @@
 #include "f_gsi.h"
 #include "rndis.h"
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -1774,7 +1774,7 @@ static int gsi_function_ctrl_port_init(struct f_gsi *gsi)
 	if (!ctrl_dev_create)
 		return 0;
 
-	minor = __k618_ida_simple_get(&gsi_ida, 0, MAX_CDEV_INSTANCES, GFP_KERNEL);
+	minor = __k73_ida_simple_get(&gsi_ida, 0, MAX_CDEV_INSTANCES, GFP_KERNEL);
 	if (minor < 0) {
 		pr_err("%s: No more minor numbers left! rc:%d\n", __func__,
 				minor);

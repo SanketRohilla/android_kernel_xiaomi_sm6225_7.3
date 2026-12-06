@@ -6,7 +6,7 @@
 
 #include <linux/scmi_c1dcvs.h>
 /*
- * k618: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
+ * k73: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
  * own definitions -- drivers/firmware/arm_scmi/protocols.h, found through -I$(srctree) -- not
  * soc's 5.15-era common.h, whose struct scmi_protocol_handle has no hops (6.x put it before
  * set_priv/get_priv) and whose struct scmi_xfer predates 6.x's flags. These drivers only use
@@ -16,7 +16,7 @@
 #include "drivers/firmware/arm_scmi/protocols.h"
 
 /*
- * k618: 6.18's mailbox transport carries at most 104 bytes of payload
+ * k73: 6.18's mailbox transport carries at most 104 bytes of payload
  * (SCMI_SHMEM_MAX_PAYLOAD_SIZE) unless the DT gives arm,max-msg-size, which this phone's
  * qcom,scmi node does not; 5.15's allowed 128. xfer_get_init() refuses a larger rx_size with
  * -ERANGE, so every read here failed. 0 asks for the transport's own maximum, and the core
@@ -68,7 +68,7 @@ static int scmi_get_tunable_c1dcvs(const struct scmi_protocol_handle *ph,
 	int ret;
 	struct scmi_xfer *t;
 	struct c1dcvs_thresh *msg;
-	/* k618: what the caller's buffer holds -- one u32, or one per CPU for the thresholds */
+	/* k73: what the caller's buffer holds -- one u32, or one per CPU for the thresholds */
 	size_t max = (msg_id == GET_IPC_THRESH || msg_id == GET_EFREQ_THRESH) ?
 		     num_possible_cpus() * sizeof(u32) : sizeof(u32);
 

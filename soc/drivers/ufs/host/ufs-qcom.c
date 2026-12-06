@@ -47,7 +47,7 @@
 #include <ufs/ufshcd-crypto-qti.h>
 
 #ifdef CONFIG_OPLUS_UFS_DRIVER
-#include <soc/oplus/ufs-oplus-dbg.h>
+#include <soc/vendor/ufs-vendor-dbg.h>
 #endif
 
 #define MCQ_QCFGPTR_MASK	GENMASK(7, 0)
@@ -6266,7 +6266,7 @@ static void ufs_qcom_hook_compl_command(void *param, struct ufs_hba *hba,
 							REG_UTP_TRANSFER_REQ_DOOR_BELL),
 						sz);
 
-			/* k618: no REQ_POLLED in single-doorbell mode: the interrupt would never complete it */
+			/* k73: no REQ_POLLED in single-doorbell mode: the interrupt would never complete it */
 
 			return;
 		}
@@ -6371,7 +6371,7 @@ static int ufs_cpufreq_status(void)
 	return 0;
 }
 
-/* k618: the Xiaomi sysfs nodes (ufs_monitor, ufscld) the ROM reads; see that file */
+/* k73: the Xiaomi sysfs nodes (ufs_monitor, ufscld) the ROM reads; see that file */
 #include "ufs-qcom-mi.c"
 
 static bool is_bootdevice_ufs = true;
@@ -6473,8 +6473,8 @@ static int ufs_qcom_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, err, "ufshcd_pltfrm_init() failed\n");
 
 	ufs_qcom_register_hooks();
-	/* k618: ufs_monitor now, ufscld once the async scan has found the device */
-	k618_ufs_mi_probe(platform_get_drvdata(pdev));
+	/* k73: ufs_monitor now, ufscld once the async scan has found the device */
+	k73_ufs_mi_probe(platform_get_drvdata(pdev));
 	return err;
 }
 
@@ -6517,7 +6517,7 @@ static void ufs_qcom_remove(struct platform_device *pdev)
 		atomic_notifier_chain_unregister(&panic_notifier_list,
 				&host->ufs_qcom_panic_nb);
 
-	k618_ufs_mi_remove(hba);
+	k73_ufs_mi_remove(hba);
 	ufshcd_remove(hba);
 	platform_device_msi_free_irqs_all(hba->dev);
 }

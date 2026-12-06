@@ -74,7 +74,7 @@ int netlink_init(void)
 	netlink_cfg.groups = 0;
 	netlink_cfg.flags = 0;
 	netlink_cfg.input = nl_data_ready;
-	/* k618: netlink_kernel_cfg has no cb_mutex since 6.x */
+	/* k73: netlink_kernel_cfg has no cb_mutex since 6.x */
 	nl_sk = netlink_kernel_create(&init_net, NETLINK_TEST, &netlink_cfg);
 
 	if (!nl_sk) {

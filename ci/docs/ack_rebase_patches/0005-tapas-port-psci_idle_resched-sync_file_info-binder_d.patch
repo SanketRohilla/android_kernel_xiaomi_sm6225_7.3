@@ -22,7 +22,7 @@ index a08b5f8b8..02f0ca5d4 100644
  
 -static __printf(2, 3) void binder_debug(int mask, const char *format, ...)
 +/*
-+ * k618 port binder_debug_off: the messages of the classes that are off unless debug_mask asks for
++ * k73 port binder_debug_off: the messages of the classes that are off unless debug_mask asks for
 + * them are compiled out -- each was a variadic call, a load of the mask and a test where it stood,
 + * at every lock and unlock, all along a transaction. What debug_mask has on as shipped is as it
 + * was; another class's bit in it prints nothing.
@@ -66,7 +66,7 @@ index e4488ad86..191d5ba15 100644
  module_param_named(debug_mask, binder_alloc_debug_mask,
  		   uint, 0644);
  
-+/* k618 port binder_debug_off: as binder.c's binder_debug(), only the class on as shipped */
++/* k73 port binder_debug_off: as binder.c's binder_debug(), only the class on as shipped */
 +#define BINDER_ALLOC_DEBUG_BUILT_IN BINDER_DEBUG_USER_ERROR
 +
  #define binder_alloc_debug(mask, x...) \
@@ -84,7 +84,7 @@ index 6cd51dd56..acac8a5e6 100644
  	u32 state = states[idx];
  	int ret;
  
-+	/* k618 port psci_idle_resched: a task was woken onto this CPU meanwhile, no idle state for nothing */
++	/* k73 port psci_idle_resched: a task was woken onto this CPU meanwhile, no idle state for nothing */
 +	if (!s2idle && need_resched())
 +		return -1;
 +
@@ -95,7 +95,7 @@ index 6cd51dd56..acac8a5e6 100644
  {
  	u32 *state = __this_cpu_read(psci_cpuidle_data.psci_states);
  
-+	/* k618 port psci_idle_resched: as above */
++	/* k73 port psci_idle_resched: as above */
 +	if (need_resched())
 +		return -1;
 +
@@ -119,7 +119,7 @@ index 2166bbdf7..ee7edce93 100644
  static const struct file_operations sync_file_fops;
  
 +/*
-+ * k618 port sync_file_info -- omit_names: SYNC_IOC_FILE_INFO leaves the file's
++ * k73 port sync_file_info -- omit_names: SYNC_IOC_FILE_INFO leaves the file's
 + * name and each fence's driver and timeline name empty. User space asks for a
 + * fence's state and signal time with it on every frame and reads no name.
 + */
@@ -143,7 +143,7 @@ index 2166bbdf7..ee7edce93 100644
  
 -	driver = dma_fence_driver_name(fence);
 -	timeline = dma_fence_timeline_name(fence);
-+	if (names) {	/* k618 port sync_file_info */
++	if (names) {	/* k73 port sync_file_info */
 +		driver = dma_fence_driver_name(fence);
 +		timeline = dma_fence_timeline_name(fence);
  
@@ -164,7 +164,7 @@ index 2166bbdf7..ee7edce93 100644
  				       unsigned long arg)
  {
 -	struct sync_fence_info *fence_info = NULL;
-+	bool names = !READ_ONCE(sync_file_omit_names);	/* k618 port sync_file_info */
++	bool names = !READ_ONCE(sync_file_omit_names);	/* k73 port sync_file_info */
 +	struct sync_fence_info __user *ufence_info;
  	struct dma_fence_unwrap iter;
  	struct sync_file_info info;
@@ -186,7 +186,7 @@ index 2166bbdf7..ee7edce93 100644
 -		return -ENOMEM;
 -
 +	/*
-+	 * k618 port sync_file_info: one record at a time, from the stack, no
++	 * k73 port sync_file_info: one record at a time, from the stack, no
 +	 * allocation for the array. The walk is never left early -- the iterator
 +	 * holds a reference that only its end drops -- so a fault is remembered and
 +	 * the rest skipped. Chain links that signalled since the count above are
@@ -258,7 +258,7 @@ index 6b07e73ee..6c0c7ebbb 100644
  static struct kthread_worker __rcu **z_erofs_pcpu_workers;
 +
 +/*
-+ * k618 port erofs_worker_prio: the SCHED_FIFO priority of the per-CPU
++ * k73 port erofs_worker_prio: the SCHED_FIFO priority of the per-CPU
 + * decompression threads (mainline has 1, sched_set_fifo_low(): behind every
 + * other real-time thread). Writing it changes the threads that exist.
 + */
@@ -313,7 +313,7 @@ index 6b07e73ee..6c0c7ebbb 100644
  			kthread_destroy_worker(worker);
  	}
  	kfree(z_erofs_pcpu_workers);
-+	z_erofs_pcpu_workers = NULL;	/* k618 port erofs_worker_prio */
++	z_erofs_pcpu_workers = NULL;	/* k73 port erofs_worker_prio */
  }
  
  static struct kthread_worker *erofs_init_percpu_worker(int cpu)
@@ -322,7 +322,7 @@ index 6b07e73ee..6c0c7ebbb 100644
  		return worker;
  	if (IS_ENABLED(CONFIG_EROFS_FS_PCPU_KTHREAD_HIPRI))
 -		sched_set_fifo_low(worker->task);
-+		z_erofs_worker_set_prio(worker->task);	/* k618 port erofs_worker_prio */
++		z_erofs_worker_set_prio(worker->task);	/* k73 port erofs_worker_prio */
  	return worker;
  }
  

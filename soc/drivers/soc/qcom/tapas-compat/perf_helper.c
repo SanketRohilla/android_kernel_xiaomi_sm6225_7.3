@@ -658,5 +658,5 @@ static void __exit perf_helper_exit(void)
 module_init(perf_helper_init);
 module_exit(perf_helper_exit);
 
-MODULE_DESCRIPTION("k618: the 13 Pro's 5.15 perf_helper nodes (mimd, perf HAL) on 6.18");
+MODULE_DESCRIPTION("k73: the 13 Pro's 5.15 perf_helper nodes (mimd, perf HAL) on 6.18");
 MODULE_LICENSE("GPL");

@@ -62,7 +62,7 @@ static int sg_version_num = 30536;	/* 2 digits for each component */
 
 #include "drivers/scsi/scsi_logging.h"
 /* 6.18 has no nth_page(): the memmap is contiguous */
-#define __k618_nth_page(page, n) ((page) + (n))
+#define __k73_nth_page(page, n) ((page) + (n))
 
 #ifdef CONFIG_SCSI_PROC_FS
 #include <linux/proc_fs.h>
@@ -1244,7 +1244,7 @@ sg_vma_fault(struct vm_fault *vmf)
 		len = vma->vm_end - sa;
 		len = (len < length) ? len : length;
 		if (offset < len) {
-			struct page *page = __k618_nth_page(rsv_schp->pages[k], offset >> PAGE_SHIFT);
+			struct page *page = __k73_nth_page(rsv_schp->pages[k], offset >> PAGE_SHIFT);
 			get_page(page);	/* increment page count */
 			vmf->page = page;
 			return 0; /* success */

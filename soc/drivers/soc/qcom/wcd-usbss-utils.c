@@ -8,7 +8,7 @@
 #include "wcd-usbss-priv.h"
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
-#include <soc/oplus/system/oplus_mm_kevent_fb.h>
+#include <soc/vendor/system/vendor_mm_kevent_fb.h>
 #endif /*CONFIG_OPLUS_FEATURE_MM_FEEDBACK*/
 
 #define REG_BYTES 2

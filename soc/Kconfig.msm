@@ -132,14 +132,13 @@ source "$(KCONFIG_EXT_PREFIX)drivers/block/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)Kconfig.qtvm"
 
-source "$(KCONFIG_EXT_PREFIX)drivers/power/oplus/Kconfig"
-source "$(KCONFIG_EXT_PREFIX)Kconfig.oplus"
+source "$(KCONFIG_EXT_PREFIX)Kconfig.vendor"
 source "$(KCONFIG_EXT_PREFIX)drivers/block/zram/Kconfig"
 
 endmenu
 
-# k618: this directory has an option of ours in it
+# k73: this directory has an option of ours in it
 source "$(KCONFIG_EXT_PREFIX)drivers/pwm/Kconfig"
 
-# k618: this directory has an option of ours in it
+# k73: this directory has an option of ours in it
 source "$(KCONFIG_EXT_PREFIX)drivers/soc/qcom/tmecom/Kconfig"

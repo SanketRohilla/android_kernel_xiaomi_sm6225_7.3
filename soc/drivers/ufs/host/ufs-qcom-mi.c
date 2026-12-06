@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * ufs-qcom-mi.c: the sysfs nodes of Xiaomi's ufs-qcom that this ROM reads, on the GKI's UFS core.
- * k618_ufs.py copies this file next to ufs-qcom.c and includes it there (one translation unit), so
+ * k73_ufs.py copies this file next to ufs-qcom.c and includes it there (one translation unit), so
  * the build lists stay as they are. Reverse-engineered from the stock modules: the 18 Pro Max's
  * 6.18 ufs-qcom.ko (it carries its own copy of the UFS core) and the 13 Pro's 5.15 ufs_qcom.ko.
  *
@@ -31,7 +31,7 @@
  * otherwise the node shows 1, stock's value when that write is refused. Other vendors' CLD
  * (Samsung, SK hynix, Micron, WDC, YMTC) and the UFS 4.1 JEDEC HID path are not ported: no part
  * of the 13 series that could be checked uses them; their devices get no ufscld directory.
- * ufs_qcom.k618_cld=0 leaves ufscld out, ufs_qcom.k618_ufs_monitor=0 ufs_monitor.
+ * ufs_qcom.k73_cld=0 leaves ufscld out, ufs_qcom.k73_ufs_monitor=0 ufs_monitor.
  *
  * Not here: stock's ufseua (eua_support, eua_support_size, eua_file_lba_unmap). Stock creates it
  * only for 11 part numbers (none of them this phone's KIOXIA THGJFJT1E45BATPC) and 5.15 had no
@@ -51,47 +51,47 @@
 #include <scsi/scsi_cmnd.h>
 #include <scsi/scsi_device.h>
 
-static bool k618_mon_param = true;
-module_param_named(k618_ufs_monitor, k618_mon_param, bool, 0444);
-MODULE_PARM_DESC(k618_ufs_monitor, "create ufs_monitor (command latency statistics)");
-static bool k618_cld_param = true;
-module_param_named(k618_cld, k618_cld_param, bool, 0444);
-MODULE_PARM_DESC(k618_cld, "create ufscld (KIOXIA defragmentation) on the parts stock supports");
+static bool k73_mon_param = true;
+module_param_named(k73_ufs_monitor, k73_mon_param, bool, 0444);
+MODULE_PARM_DESC(k73_ufs_monitor, "create ufs_monitor (command latency statistics)");
+static bool k73_cld_param = true;
+module_param_named(k73_cld, k73_cld_param, bool, 0444);
+MODULE_PARM_DESC(k73_cld, "create ufscld (KIOXIA defragmentation) on the parts stock supports");
 
 /* ---------------------------------------------------------------- ufs_monitor ---- */
 
-#define K618_MON_RW	2	/* read, write */
-#define K618_MON_SIZES	5	/* <=16K, <=128K, <=256K, <=512K, larger */
-#define K618_MON_DELAYS	5	/* <1, <5, <10, <50 ms, longer */
+#define K73_MON_RW	2	/* read, write */
+#define K73_MON_SIZES	5	/* <=16K, <=128K, <=256K, <=512K, larger */
+#define K73_MON_DELAYS	5	/* <1, <5, <10, <50 ms, longer */
 
-struct k618_mon_stat {
+struct k73_mon_stat {
 	u64 sum;	/* ns */
 	u64 max;	/* ns */
 	u32 cnt;
 };
 
-struct k618_mon {
+struct k73_mon {
 	struct kobject kobj;
 	struct mutex sysfs_lock;
 	spinlock_t lock;
 	bool added;
 	bool enabled;
 	u64 window_ns;
-	u64 thr_us[K618_MON_RW][K618_MON_SIZES];
+	u64 thr_us[K73_MON_RW][K73_MON_SIZES];
 	u32 win_idx;
 	u64 win_start;
-	struct k618_mon_stat win[2][K618_MON_RW][K618_MON_SIZES];
-	struct k618_mon_stat win_slow[2][K618_MON_RW][K618_MON_SIZES];
-	struct k618_mon_stat day[K618_MON_RW][K618_MON_SIZES];
-	struct k618_mon_stat day_slow[K618_MON_RW][K618_MON_SIZES];
-	struct k618_mon_stat delay[K618_MON_RW][K618_MON_DELAYS];
+	struct k73_mon_stat win[2][K73_MON_RW][K73_MON_SIZES];
+	struct k73_mon_stat win_slow[2][K73_MON_RW][K73_MON_SIZES];
+	struct k73_mon_stat day[K73_MON_RW][K73_MON_SIZES];
+	struct k73_mon_stat day_slow[K73_MON_RW][K73_MON_SIZES];
+	struct k73_mon_stat delay[K73_MON_RW][K73_MON_DELAYS];
 	u64 *issue_ns;		/* per task tag, 0 = not timed */
 	int ntags;
 };
 
 /* ------------------------------------------------------------------- ufscld ---- */
 
-struct k618_cld {
+struct k73_cld {
 	struct kobject kobj;
 	struct mutex sysfs_lock;
 	bool added;
@@ -112,23 +112,23 @@ struct k618_cld {
 	struct delayed_work work;
 };
 
-static struct k618_ufs_mi {
+static struct k73_ufs_mi {
 	struct ufs_hba *hba;
 	struct delayed_work init_work;
 	int init_tries;
 	bool hooks;
-	struct k618_mon mon;
-	struct k618_cld cld;
-} k618_mi;
+	struct k73_mon mon;
+	struct k73_cld cld;
+} k73_mi;
 
-static void k618_kobj_release(struct kobject *kobj)
+static void k73_kobj_release(struct kobject *kobj)
 {
-	/* the objects live in k618_mi (static storage): nothing to free */
+	/* the objects live in k73_mi (static storage): nothing to free */
 }
 
 /* ---- latency collection (vendor hooks of the UFS core) ---- */
 
-static int k618_mon_rw(u8 op)
+static int k73_mon_rw(u8 op)
 {
 	switch (op) {
 	case READ_6:
@@ -143,12 +143,12 @@ static int k618_mon_rw(u8 op)
 	return -1;
 }
 
-static void k618_mon_clear(struct k618_mon_stat *s, size_t n)
+static void k73_mon_clear(struct k73_mon_stat *s, size_t n)
 {
 	memset(s, 0, n * sizeof(*s));
 }
 
-static void k618_mon_add(struct k618_mon_stat *s, u64 lat)
+static void k73_mon_add(struct k73_mon_stat *s, u64 lat)
 {
 	s->sum += lat;
 	s->cnt++;
@@ -156,22 +156,22 @@ static void k618_mon_add(struct k618_mon_stat *s, u64 lat)
 		s->max = lat;
 }
 
-static void k618_mon_send(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
+static void k73_mon_send(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
 {
-	struct k618_mon *m = &k618_mi.mon;
+	struct k73_mon *m = &k73_mi.mon;
 	struct request *rq = cmd ? scsi_cmd_to_rq(cmd) : NULL;
 	int tag = rq ? rq->tag : -1;
 
-	if (hba != k618_mi.hba || !READ_ONCE(m->enabled) || !cmd ||
+	if (hba != k73_mi.hba || !READ_ONCE(m->enabled) || !cmd ||
 	    tag < 0 || tag >= m->ntags)
 		return;
 	WRITE_ONCE(m->issue_ns[tag], ktime_get_ns() ? : 1);
 }
 
 /* stock ufshcd_update_cmd_latency(): size class, latency class, the 2 windows, the daily sets */
-static void k618_mon_compl(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
+static void k73_mon_compl(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
 {
-	struct k618_mon *m = &k618_mi.mon;
+	struct k73_mon *m = &k73_mi.mon;
 	struct request *rq = cmd ? scsi_cmd_to_rq(cmd) : NULL;
 	int tag = rq ? rq->tag : -1;
 	unsigned long flags;
@@ -179,12 +179,12 @@ static void k618_mon_compl(void *data, struct ufs_hba *hba, struct scsi_cmnd *cm
 	u32 len, kb;
 	int rw, sz, dl, w;
 
-	if (hba != k618_mi.hba || !cmd || tag < 0 || tag >= m->ntags)
+	if (hba != k73_mi.hba || !cmd || tag < 0 || tag >= m->ntags)
 		return;
 	issued = xchg(&m->issue_ns[tag], 0);
 	if (!issued || !READ_ONCE(m->enabled))
 		return;
-	rw = k618_mon_rw(cmd->cmnd[0]);
+	rw = k73_mon_rw(cmd->cmnd[0]);
 	if (rw < 0)
 		return;
 	now = ktime_get_ns();
@@ -198,50 +198,50 @@ static void k618_mon_compl(void *data, struct ufs_hba *hba, struct scsi_cmnd *cm
 	if (now - m->win_start > m->window_ns) {
 		m->win_idx = (m->win_idx + 1) & 1;
 		m->win_start = now;
-		k618_mon_clear(&m->win[m->win_idx][0][0], K618_MON_RW * K618_MON_SIZES);
-		k618_mon_clear(&m->win_slow[m->win_idx][0][0], K618_MON_RW * K618_MON_SIZES);
+		k73_mon_clear(&m->win[m->win_idx][0][0], K73_MON_RW * K73_MON_SIZES);
+		k73_mon_clear(&m->win_slow[m->win_idx][0][0], K73_MON_RW * K73_MON_SIZES);
 	}
 	w = m->win_idx;
-	k618_mon_add(&m->win[w][rw][sz], lat);
-	k618_mon_add(&m->day[rw][sz], lat);
+	k73_mon_add(&m->win[w][rw][sz], lat);
+	k73_mon_add(&m->day[rw][sz], lat);
 	if (lat > m->thr_us[rw][sz] * 1000) {
-		k618_mon_add(&m->win_slow[w][rw][sz], lat);
-		k618_mon_add(&m->day_slow[rw][sz], lat);
+		k73_mon_add(&m->win_slow[w][rw][sz], lat);
+		k73_mon_add(&m->day_slow[rw][sz], lat);
 	}
-	k618_mon_add(&m->delay[rw][dl], lat);
+	k73_mon_add(&m->delay[rw][dl], lat);
 	spin_unlock_irqrestore(&m->lock, flags);
 }
 
 /* ---- ufs_monitor sysfs ---- */
 
-struct k618_mon_attr {
+struct k73_mon_attr {
 	struct attribute attr;
-	ssize_t (*show)(struct k618_mon *m, char *buf);
-	ssize_t (*store)(struct k618_mon *m, const char *buf, size_t count);
+	ssize_t (*show)(struct k73_mon *m, char *buf);
+	ssize_t (*store)(struct k73_mon *m, const char *buf, size_t count);
 };
 
-static const char * const k618_mon_type[K618_MON_RW] = { "READ", "WRITE" };
-static const char * const k618_mon_size[K618_MON_SIZES] = { "16", "128", "256", "512", "512+" };
-static const char * const k618_mon_range[K618_MON_DELAYS] = { "1", "5", "10", "50", "50+" };
+static const char * const k73_mon_type[K73_MON_RW] = { "READ", "WRITE" };
+static const char * const k73_mon_size[K73_MON_SIZES] = { "16", "128", "256", "512", "512+" };
+static const char * const k73_mon_range[K73_MON_DELAYS] = { "1", "5", "10", "50", "50+" };
 
 /* stock stops adding lines once the page is (nearly) full */
-#define K618_MON_FULL(n) ((n) > PAGE_SIZE - 2)
+#define K73_MON_FULL(n) ((n) > PAGE_SIZE - 2)
 
-static ssize_t k618_mon_enable_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_enable_show(struct k73_mon *m, char *buf)
 {
 	return sysfs_emit(buf, "%s\n", m->enabled ? "true" : "false");
 }
 
-static void k618_mon_clear_all(struct k618_mon *m)
+static void k73_mon_clear_all(struct k73_mon *m)
 {
-	k618_mon_clear(&m->win[0][0][0], 2 * K618_MON_RW * K618_MON_SIZES);
-	k618_mon_clear(&m->win_slow[0][0][0], 2 * K618_MON_RW * K618_MON_SIZES);
-	k618_mon_clear(&m->day[0][0], K618_MON_RW * K618_MON_SIZES);
-	k618_mon_clear(&m->day_slow[0][0], K618_MON_RW * K618_MON_SIZES);
-	k618_mon_clear(&m->delay[0][0], K618_MON_RW * K618_MON_DELAYS);
+	k73_mon_clear(&m->win[0][0][0], 2 * K73_MON_RW * K73_MON_SIZES);
+	k73_mon_clear(&m->win_slow[0][0][0], 2 * K73_MON_RW * K73_MON_SIZES);
+	k73_mon_clear(&m->day[0][0], K73_MON_RW * K73_MON_SIZES);
+	k73_mon_clear(&m->day_slow[0][0], K73_MON_RW * K73_MON_SIZES);
+	k73_mon_clear(&m->delay[0][0], K73_MON_RW * K73_MON_DELAYS);
 }
 
-static ssize_t k618_mon_enable_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_enable_store(struct k73_mon *m, const char *buf, size_t count)
 {
 	unsigned long long v;
 	unsigned long flags;
@@ -251,26 +251,26 @@ static ssize_t k618_mon_enable_store(struct k618_mon *m, const char *buf, size_t
 	spin_lock_irqsave(&m->lock, flags);
 	WRITE_ONCE(m->enabled, !!v);
 	if (!v)
-		k618_mon_clear_all(m);
+		k73_mon_clear_all(m);
 	spin_unlock_irqrestore(&m->lock, flags);
 	pr_info("ufs_monitor: monitor_enable %s\n", v ? "true" : "false");
 	return count;
 }
 
-static ssize_t k618_mon_thr_show(struct k618_mon *m, int rw, char *buf)
+static ssize_t k73_mon_thr_show(struct k73_mon *m, int rw, char *buf)
 {
 	int i, n = 0;
 
-	for (i = 0; i < K618_MON_SIZES; i++)
+	for (i = 0; i < K73_MON_SIZES; i++)
 		n += sysfs_emit_at(buf, n, "%llu%s", m->thr_us[rw][i],
-				   i < K618_MON_SIZES - 1 ? "," : "\n");
+				   i < K73_MON_SIZES - 1 ? "," : "\n");
 	return n;
 }
 
 /* stock store_latency_threshold(): up to 5 decimal values, missing ones 0; refused while on */
-static ssize_t k618_mon_thr_store(struct k618_mon *m, int rw, const char *buf, size_t count)
+static ssize_t k73_mon_thr_store(struct k73_mon *m, int rw, const char *buf, size_t count)
 {
-	u64 v[K618_MON_SIZES] = { 0 };
+	u64 v[K73_MON_SIZES] = { 0 };
 	char *s, *p, *tok;
 	unsigned long flags;
 	int i;
@@ -283,7 +283,7 @@ static ssize_t k618_mon_thr_store(struct k618_mon *m, int rw, const char *buf, s
 	if (!s)
 		return -ENOMEM;
 	p = s;
-	for (i = 0; i < K618_MON_SIZES; i++) {
+	for (i = 0; i < K73_MON_SIZES; i++) {
 		tok = strsep(&p, ",");
 		if (!tok) {
 			pr_warn("ufs_monitor: only %d thresholds given, the rest set to 0\n", i);
@@ -301,33 +301,33 @@ static ssize_t k618_mon_thr_store(struct k618_mon *m, int rw, const char *buf, s
 	return count;
 }
 
-static ssize_t k618_mon_rthr_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_rthr_show(struct k73_mon *m, char *buf)
 {
-	return k618_mon_thr_show(m, 0, buf);
+	return k73_mon_thr_show(m, 0, buf);
 }
 
-static ssize_t k618_mon_rthr_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_rthr_store(struct k73_mon *m, const char *buf, size_t count)
 {
-	return k618_mon_thr_store(m, 0, buf, count);
+	return k73_mon_thr_store(m, 0, buf, count);
 }
 
-static ssize_t k618_mon_wthr_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_wthr_show(struct k73_mon *m, char *buf)
 {
-	return k618_mon_thr_show(m, 1, buf);
+	return k73_mon_thr_show(m, 1, buf);
 }
 
-static ssize_t k618_mon_wthr_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_wthr_store(struct k73_mon *m, const char *buf, size_t count)
 {
-	return k618_mon_thr_store(m, 1, buf, count);
+	return k73_mon_thr_store(m, 1, buf, count);
 }
 
-static ssize_t k618_mon_period_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_period_show(struct k73_mon *m, char *buf)
 {
 	return sysfs_emit(buf, "%llu\n", div_u64(m->window_ns, NSEC_PER_SEC));
 }
 
 /* stock: only while the monitor is on, 1 .. U64_MAX / 1e9 seconds */
-static ssize_t k618_mon_period_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_period_store(struct k73_mon *m, const char *buf, size_t count)
 {
 	unsigned long long v;
 
@@ -343,47 +343,47 @@ static ssize_t k618_mon_period_store(struct k618_mon *m, const char *buf, size_t
 	return count;
 }
 
-static ssize_t k618_mon_daily_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_daily_show(struct k73_mon *m, char *buf)
 {
-	const struct k618_mon_stat *s;
+	const struct k73_mon_stat *s;
 	unsigned long flags;
 	int rw, i, n;
 
 	spin_lock_irqsave(&m->lock, flags);
 	n = sysfs_emit_at(buf, 0, "Normal:\n");
 	n += sysfs_emit_at(buf, n, "Size         Sum(ms)          Count            Peak(us)\n");
-	for (rw = 0; rw < K618_MON_RW && !K618_MON_FULL(n); rw++) {
-		n += sysfs_emit_at(buf, n, "[%s]\n", k618_mon_type[rw]);
-		for (i = 0; i < K618_MON_SIZES && !K618_MON_FULL(n); i++) {
+	for (rw = 0; rw < K73_MON_RW && !K73_MON_FULL(n); rw++) {
+		n += sysfs_emit_at(buf, n, "[%s]\n", k73_mon_type[rw]);
+		for (i = 0; i < K73_MON_SIZES && !K73_MON_FULL(n); i++) {
 			s = &m->day[rw][i];
-			n += sysfs_emit_at(buf, n, "%-12s%-18llu%-18u%-12llu\n", k618_mon_size[i],
+			n += sysfs_emit_at(buf, n, "%-12s%-18llu%-18u%-12llu\n", k73_mon_size[i],
 					   div_u64(s->sum, NSEC_PER_MSEC), s->cnt,
 					   div_u64(s->max, NSEC_PER_USEC));
 		}
 	}
-	if (K618_MON_FULL(n))
+	if (K73_MON_FULL(n))
 		goto out;
 	n += sysfs_emit_at(buf, n, "\nAbnormal:\n");
 	n += sysfs_emit_at(buf, n,
 			   "Size         Sum(ms)          Count           Peak(us)      Threshold(us)\n");
-	for (rw = 0; rw < K618_MON_RW && !K618_MON_FULL(n); rw++) {
-		n += sysfs_emit_at(buf, n, "[%s]\n", k618_mon_type[rw]);
-		for (i = 0; i < K618_MON_SIZES && !K618_MON_FULL(n); i++) {
+	for (rw = 0; rw < K73_MON_RW && !K73_MON_FULL(n); rw++) {
+		n += sysfs_emit_at(buf, n, "[%s]\n", k73_mon_type[rw]);
+		for (i = 0; i < K73_MON_SIZES && !K73_MON_FULL(n); i++) {
 			s = &m->day_slow[rw][i];
 			n += sysfs_emit_at(buf, n, "%-12s%-18llu%-16u%-14llu%-14llu\n",
-					   k618_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC), s->cnt,
+					   k73_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC), s->cnt,
 					   div_u64(s->max, NSEC_PER_USEC), m->thr_us[rw][i]);
 		}
 	}
-	if (K618_MON_FULL(n))
+	if (K73_MON_FULL(n))
 		goto out;
 	n += sysfs_emit_at(buf, n, "Delay:\n");
 	n += sysfs_emit_at(buf, n, "Range(ms)         Sum(ms)          Count            Peak(ms)\n");
-	for (rw = 0; rw < K618_MON_RW && !K618_MON_FULL(n); rw++) {
-		n += sysfs_emit_at(buf, n, "[%s]\n", k618_mon_type[rw]);
-		for (i = 0; i < K618_MON_DELAYS && !K618_MON_FULL(n); i++) {
+	for (rw = 0; rw < K73_MON_RW && !K73_MON_FULL(n); rw++) {
+		n += sysfs_emit_at(buf, n, "[%s]\n", k73_mon_type[rw]);
+		for (i = 0; i < K73_MON_DELAYS && !K73_MON_FULL(n); i++) {
 			s = &m->delay[rw][i];
-			n += sysfs_emit_at(buf, n, "%-12s%-18llu%-18u%-12llu\n", k618_mon_range[i],
+			n += sysfs_emit_at(buf, n, "%-12s%-18llu%-18u%-12llu\n", k73_mon_range[i],
 					   div_u64(s->sum, NSEC_PER_MSEC), s->cnt,
 					   div_u64(s->max, NSEC_PER_MSEC));
 		}
@@ -393,15 +393,15 @@ out:
 	return n;
 }
 
-static ssize_t k618_mon_daily_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_daily_store(struct k73_mon *m, const char *buf, size_t count)
 {
 	unsigned long flags;
 
 	if (sysfs_streq(buf, "reset")) {
 		spin_lock_irqsave(&m->lock, flags);
-		k618_mon_clear(&m->day[0][0], K618_MON_RW * K618_MON_SIZES);
-		k618_mon_clear(&m->day_slow[0][0], K618_MON_RW * K618_MON_SIZES);
-		k618_mon_clear(&m->delay[0][0], K618_MON_RW * K618_MON_DELAYS);
+		k73_mon_clear(&m->day[0][0], K73_MON_RW * K73_MON_SIZES);
+		k73_mon_clear(&m->day_slow[0][0], K73_MON_RW * K73_MON_SIZES);
+		k73_mon_clear(&m->delay[0][0], K73_MON_RW * K73_MON_DELAYS);
 		spin_unlock_irqrestore(&m->lock, flags);
 		pr_info("ufs_monitor: daily statistics reset\n");
 	}
@@ -409,9 +409,9 @@ static ssize_t k618_mon_daily_store(struct k618_mon *m, const char *buf, size_t 
 }
 
 /* the current window first, then the previous one, each with its index */
-static ssize_t k618_mon_window_show(struct k618_mon *m, char *buf)
+static ssize_t k73_mon_window_show(struct k73_mon *m, char *buf)
 {
-	const struct k618_mon_stat *s;
+	const struct k73_mon_stat *s;
 	unsigned long flags;
 	int rw, k, w, i, n;
 
@@ -419,31 +419,31 @@ static ssize_t k618_mon_window_show(struct k618_mon *m, char *buf)
 	n = sysfs_emit_at(buf, 0, "Normal:\n");
 	n += sysfs_emit_at(buf, n,
 			   "Window   Size(k)      Sum(ms)          Count            Peak(us)\n");
-	for (rw = 0; rw < K618_MON_RW && !K618_MON_FULL(n); rw++) {
-		n += sysfs_emit_at(buf, n, "[%s]\n", k618_mon_type[rw]);
-		for (k = 0; k < 2 && !K618_MON_FULL(n); k++) {
+	for (rw = 0; rw < K73_MON_RW && !K73_MON_FULL(n); rw++) {
+		n += sysfs_emit_at(buf, n, "[%s]\n", k73_mon_type[rw]);
+		for (k = 0; k < 2 && !K73_MON_FULL(n); k++) {
 			w = (m->win_idx - k) & 1;
-			for (i = 0; i < K618_MON_SIZES && !K618_MON_FULL(n); i++) {
+			for (i = 0; i < K73_MON_SIZES && !K73_MON_FULL(n); i++) {
 				s = &m->win[w][rw][i];
 				n += sysfs_emit_at(buf, n, "%-8d %-12s %-16llu %-16u %-12llu\n", w,
-						   k618_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC),
+						   k73_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC),
 						   s->cnt, div_u64(s->max, NSEC_PER_USEC));
 			}
 		}
 	}
-	if (K618_MON_FULL(n))
+	if (K73_MON_FULL(n))
 		goto out;
 	n += sysfs_emit_at(buf, n, "\nAbnormal:\n");
 	n += sysfs_emit_at(buf, n,
 			   "Window   Size(k)      Sum(ms)          Count           Peak(us)      Threshold(us)\n");
-	for (rw = 0; rw < K618_MON_RW && !K618_MON_FULL(n); rw++) {
-		n += sysfs_emit_at(buf, n, "[%s]\n", k618_mon_type[rw]);
-		for (k = 0; k < 2 && !K618_MON_FULL(n); k++) {
+	for (rw = 0; rw < K73_MON_RW && !K73_MON_FULL(n); rw++) {
+		n += sysfs_emit_at(buf, n, "[%s]\n", k73_mon_type[rw]);
+		for (k = 0; k < 2 && !K73_MON_FULL(n); k++) {
 			w = (m->win_idx - k) & 1;
-			for (i = 0; i < K618_MON_SIZES && !K618_MON_FULL(n); i++) {
+			for (i = 0; i < K73_MON_SIZES && !K73_MON_FULL(n); i++) {
 				s = &m->win_slow[w][rw][i];
 				n += sysfs_emit_at(buf, n, "%-8d %-12s %-16llu %-15u %-12llu %-14llu\n",
-						   w, k618_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC),
+						   w, k73_mon_size[i], div_u64(s->sum, NSEC_PER_MSEC),
 						   s->cnt, div_u64(s->max, NSEC_PER_USEC),
 						   m->thr_us[rw][i]);
 			}
@@ -454,46 +454,46 @@ out:
 	return n;
 }
 
-static ssize_t k618_mon_window_store(struct k618_mon *m, const char *buf, size_t count)
+static ssize_t k73_mon_window_store(struct k73_mon *m, const char *buf, size_t count)
 {
 	unsigned long flags;
 
 	if (sysfs_streq(buf, "reset")) {
 		spin_lock_irqsave(&m->lock, flags);
-		k618_mon_clear(&m->win[0][0][0], 2 * K618_MON_RW * K618_MON_SIZES);
-		k618_mon_clear(&m->win_slow[0][0][0], 2 * K618_MON_RW * K618_MON_SIZES);
+		k73_mon_clear(&m->win[0][0][0], 2 * K73_MON_RW * K73_MON_SIZES);
+		k73_mon_clear(&m->win_slow[0][0][0], 2 * K73_MON_RW * K73_MON_SIZES);
 		spin_unlock_irqrestore(&m->lock, flags);
 		pr_info("ufs_monitor: window statistics reset\n");
 	}
 	return count;
 }
 
-#define K618_MON_ATTR(_name, _show, _store) \
-	static struct k618_mon_attr k618_mon_attr_##_name = { \
+#define K73_MON_ATTR(_name, _show, _store) \
+	static struct k73_mon_attr k73_mon_attr_##_name = { \
 		.attr = { .name = #_name, .mode = 0644 }, .show = _show, .store = _store }
 
-K618_MON_ATTR(monitor_enable, k618_mon_enable_show, k618_mon_enable_store);
-K618_MON_ATTR(monitor_latency_read_threshold_us, k618_mon_rthr_show, k618_mon_rthr_store);
-K618_MON_ATTR(monitor_latency_write_threshold_us, k618_mon_wthr_show, k618_mon_wthr_store);
-K618_MON_ATTR(monitor_window_period_s, k618_mon_period_show, k618_mon_period_store);
-K618_MON_ATTR(monitor_daily_cmd_lat, k618_mon_daily_show, k618_mon_daily_store);
-K618_MON_ATTR(monitor_window_cmd_lat, k618_mon_window_show, k618_mon_window_store);
+K73_MON_ATTR(monitor_enable, k73_mon_enable_show, k73_mon_enable_store);
+K73_MON_ATTR(monitor_latency_read_threshold_us, k73_mon_rthr_show, k73_mon_rthr_store);
+K73_MON_ATTR(monitor_latency_write_threshold_us, k73_mon_wthr_show, k73_mon_wthr_store);
+K73_MON_ATTR(monitor_window_period_s, k73_mon_period_show, k73_mon_period_store);
+K73_MON_ATTR(monitor_daily_cmd_lat, k73_mon_daily_show, k73_mon_daily_store);
+K73_MON_ATTR(monitor_window_cmd_lat, k73_mon_window_show, k73_mon_window_store);
 
-static struct attribute *k618_mon_attrs[] = {
-	&k618_mon_attr_monitor_enable.attr,
-	&k618_mon_attr_monitor_latency_read_threshold_us.attr,
-	&k618_mon_attr_monitor_latency_write_threshold_us.attr,
-	&k618_mon_attr_monitor_window_period_s.attr,
-	&k618_mon_attr_monitor_daily_cmd_lat.attr,
-	&k618_mon_attr_monitor_window_cmd_lat.attr,
+static struct attribute *k73_mon_attrs[] = {
+	&k73_mon_attr_monitor_enable.attr,
+	&k73_mon_attr_monitor_latency_read_threshold_us.attr,
+	&k73_mon_attr_monitor_latency_write_threshold_us.attr,
+	&k73_mon_attr_monitor_window_period_s.attr,
+	&k73_mon_attr_monitor_daily_cmd_lat.attr,
+	&k73_mon_attr_monitor_window_cmd_lat.attr,
 	NULL,
 };
-ATTRIBUTE_GROUPS(k618_mon);
+ATTRIBUTE_GROUPS(k73_mon);
 
-static ssize_t k618_mon_sysfs_show(struct kobject *kobj, struct attribute *attr, char *buf)
+static ssize_t k73_mon_sysfs_show(struct kobject *kobj, struct attribute *attr, char *buf)
 {
-	struct k618_mon *m = container_of(kobj, struct k618_mon, kobj);
-	struct k618_mon_attr *a = container_of(attr, struct k618_mon_attr, attr);
+	struct k73_mon *m = container_of(kobj, struct k73_mon, kobj);
+	struct k73_mon_attr *a = container_of(attr, struct k73_mon_attr, attr);
 	ssize_t rc;
 
 	if (!a->show)
@@ -504,11 +504,11 @@ static ssize_t k618_mon_sysfs_show(struct kobject *kobj, struct attribute *attr,
 	return rc;
 }
 
-static ssize_t k618_mon_sysfs_store(struct kobject *kobj, struct attribute *attr,
+static ssize_t k73_mon_sysfs_store(struct kobject *kobj, struct attribute *attr,
 				    const char *buf, size_t count)
 {
-	struct k618_mon *m = container_of(kobj, struct k618_mon, kobj);
-	struct k618_mon_attr *a = container_of(attr, struct k618_mon_attr, attr);
+	struct k73_mon *m = container_of(kobj, struct k73_mon, kobj);
+	struct k73_mon_attr *a = container_of(attr, struct k73_mon_attr, attr);
 	ssize_t rc;
 
 	if (!a->store)
@@ -519,21 +519,21 @@ static ssize_t k618_mon_sysfs_store(struct kobject *kobj, struct attribute *attr
 	return rc;
 }
 
-static const struct sysfs_ops k618_mon_sysfs_ops = {
-	.show = k618_mon_sysfs_show,
-	.store = k618_mon_sysfs_store,
+static const struct sysfs_ops k73_mon_sysfs_ops = {
+	.show = k73_mon_sysfs_show,
+	.store = k73_mon_sysfs_store,
 };
 
-static const struct kobj_type k618_mon_ktype = {
-	.release = k618_kobj_release,
-	.sysfs_ops = &k618_mon_sysfs_ops,
-	.default_groups = k618_mon_groups,
+static const struct kobj_type k73_mon_ktype = {
+	.release = k73_kobj_release,
+	.sysfs_ops = &k73_mon_sysfs_ops,
+	.default_groups = k73_mon_groups,
 };
 
 /* stock ufshcd_monitor_init(): off, 60 s windows, 100 ms thresholds */
-static int k618_mon_init(struct ufs_hba *hba)
+static int k73_mon_init(struct ufs_hba *hba)
 {
-	struct k618_mon *m = &k618_mi.mon;
+	struct k73_mon *m = &k73_mi.mon;
 	int i, j, rc;
 
 	m->ntags = hba->nutrs;
@@ -543,10 +543,10 @@ static int k618_mon_init(struct ufs_hba *hba)
 	mutex_init(&m->sysfs_lock);
 	spin_lock_init(&m->lock);
 	m->window_ns = 60ULL * NSEC_PER_SEC;
-	for (i = 0; i < K618_MON_RW; i++)
-		for (j = 0; j < K618_MON_SIZES; j++)
+	for (i = 0; i < K73_MON_RW; i++)
+		for (j = 0; j < K73_MON_SIZES; j++)
 			m->thr_us[i][j] = 100000;
-	rc = kobject_init_and_add(&m->kobj, &k618_mon_ktype, &hba->dev->kobj, "ufs_monitor");
+	rc = kobject_init_and_add(&m->kobj, &k73_mon_ktype, &hba->dev->kobj, "ufs_monitor");
 	if (rc) {
 		kobject_put(&m->kobj);
 		kfree(m->issue_ns);
@@ -561,12 +561,12 @@ static int k618_mon_init(struct ufs_hba *hba)
 
 /* ---- ufscld: the KIOXIA defragmentation (stock kioxia_*_cld / ufscld_* of both modules) ---- */
 
-static int k618_cld_get_level(struct k618_cld *c, int *level)
+static int k73_cld_get_level(struct k73_cld *c, int *level)
 {
 	u32 v = U32_MAX;
 	int rc;
 
-	rc = ufshcd_query_attr_retry(k618_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
+	rc = ufshcd_query_attr_retry(k73_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
 				     (enum attr_idn)c->level_idn, 0, 0, &v);
 	if (rc)
 		return rc;
@@ -583,9 +583,9 @@ static int k618_cld_get_level(struct k618_cld *c, int *level)
 	return 0;
 }
 
-static int k618_cld_set_trigger(struct k618_cld *c, bool on)
+static int k73_cld_set_trigger(struct k73_cld *c, bool on)
 {
-	int rc = ufshcd_query_flag_retry(k618_mi.hba, on ? UPIU_QUERY_OPCODE_SET_FLAG :
+	int rc = ufshcd_query_flag_retry(k73_mi.hba, on ? UPIU_QUERY_OPCODE_SET_FLAG :
 					 UPIU_QUERY_OPCODE_CLEAR_FLAG,
 					 (enum flag_idn)c->flag_idn, 0, NULL);
 
@@ -595,12 +595,12 @@ static int k618_cld_set_trigger(struct k618_cld *c, bool on)
 }
 
 /* the 18 Pro Max's mapping: 0, 3, 4 = done (1), 1, 2 = in progress (2), others 0 */
-static int k618_cld_get_state(struct k618_cld *c, int *state)
+static int k73_cld_get_state(struct k73_cld *c, int *state)
 {
 	u32 v = 0;
 	int rc;
 
-	rc = ufshcd_query_attr_retry(k618_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
+	rc = ufshcd_query_attr_retry(k73_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
 				     (enum attr_idn)c->state_idn, 0, 0, &v);
 	if (rc)
 		pr_err("ufscld: defrag state read failed: %d\n", rc);
@@ -616,9 +616,9 @@ static int k618_cld_get_state(struct k618_cld *c, int *state)
 }
 
 /* the defrag keeps the device and its clocks up (stock ufscld_block_enter_suspend) */
-static void k618_cld_block(struct k618_cld *c)
+static void k73_cld_block(struct k73_cld *c)
 {
-	struct ufs_hba *hba = k618_mi.hba;
+	struct ufs_hba *hba = k73_mi.hba;
 
 	if (c->blocked)
 		return;
@@ -627,9 +627,9 @@ static void k618_cld_block(struct k618_cld *c)
 	ufshcd_hold(hba);
 }
 
-static void k618_cld_allow(struct k618_cld *c)
+static void k73_cld_allow(struct k73_cld *c)
 {
-	struct ufs_hba *hba = k618_mi.hba;
+	struct ufs_hba *hba = k73_mi.hba;
 
 	if (!c->blocked)
 		return;
@@ -638,9 +638,9 @@ static void k618_cld_allow(struct k618_cld *c)
 	ufshcd_rpm_put(hba);
 }
 
-static void k618_cld_ah8(struct k618_cld *c, bool enable)
+static void k73_cld_ah8(struct k73_cld *c, bool enable)
 {
-	struct ufs_hba *hba = k618_mi.hba;
+	struct ufs_hba *hba = k73_mi.hba;
 
 	if (!ufshcd_is_auto_hibern8_supported(hba) || enable == c->ah8_on)
 		return;
@@ -653,44 +653,44 @@ static void k618_cld_ah8(struct k618_cld *c, bool enable)
 	c->ah8_on = enable;
 }
 
-static u64 k618_boot_ms(void)
+static u64 k73_boot_ms(void)
 {
 	return div_u64(ktime_get_boottime_ns(), NSEC_PER_MSEC);
 }
 
-static void k618_cld_uevent(struct k618_cld *c)
+static void k73_cld_uevent(struct k73_cld *c)
 {
 	char *envp[] = { "CLD_TRIGGER=OFF", NULL };
 
-	kobject_uevent_env(&k618_mi.hba->dev->kobj, KOBJ_CHANGE, envp);
+	kobject_uevent_env(&k73_mi.hba->dev->kobj, KOBJ_CHANGE, envp);
 }
 
 /* stock ufscld_trigger_off(), sysfs_lock held */
-static void k618_cld_off(struct k618_cld *c)
+static void k73_cld_off(struct k73_cld *c)
 {
 	int level = 0;
 
 	if (!c->trigger)
 		return;
 	c->trigger = 0;
-	if (!k618_cld_set_trigger(c, false) && !k618_cld_get_level(c, &level) && c->debug)
+	if (!k73_cld_set_trigger(c, false) && !k73_cld_get_level(c, &level) && c->debug)
 		pr_info("ufscld: defrag off, fragmentation level %d\n", level);
 	if (c->ah8_off)
-		k618_cld_ah8(c, true);
-	k618_cld_allow(c);
-	k618_cld_uevent(c);
+		k73_cld_ah8(c, true);
+	k73_cld_allow(c);
+	k73_cld_uevent(c);
 }
 
 /* stock ufscld_trigger_on(), sysfs_lock held: the first poll at once */
-static void k618_cld_on(struct k618_cld *c)
+static void k73_cld_on(struct k73_cld *c)
 {
 	if (c->trigger)
 		return;
 	c->trigger = 1;
-	k618_cld_block(c);
+	k73_cld_block(c);
 	if (c->ah8_off)
-		k618_cld_ah8(c, false);
-	c->start_ms = k618_boot_ms();
+		k73_cld_ah8(c, false);
+	c->start_ms = k73_boot_ms();
 	if (c->debug)
 		pr_info("ufscld: defrag on at %llu ms\n", c->start_ms);
 	mod_delayed_work(system_freezable_wq, &c->work, 0);
@@ -701,10 +701,10 @@ static void k618_cld_on(struct k618_cld *c)
  * else the next poll after trigger_interval ms. The freezable queue keeps it out of system
  * suspend (5.15 used it; the 6.18 module cancels the work in its suspend path instead)
  */
-static void k618_cld_work(struct work_struct *w)
+static void k73_cld_work(struct work_struct *w)
 {
-	struct k618_cld *c = container_of(to_delayed_work(w), struct k618_cld, work);
-	struct ufs_hba *hba = k618_mi.hba;
+	struct k73_cld *c = container_of(to_delayed_work(w), struct k73_cld, work);
+	struct ufs_hba *hba = k73_mi.hba;
 	int state = 0;
 	u64 dt;
 
@@ -723,21 +723,21 @@ static void k618_cld_work(struct work_struct *w)
 			pr_info("ufscld: trigger is off, poll ends\n");
 		goto out;
 	}
-	dt = k618_boot_ms() - c->start_ms;
-	if (k618_cld_set_trigger(c, true)) {
+	dt = k73_boot_ms() - c->start_ms;
+	if (k73_cld_set_trigger(c, true)) {
 		/* stock polls on after a failed set; the 420 s limit is kept here as well */
 		if (dt > 419999) {
 			pr_warn("ufscld: defrag off, the flag cannot be set (%llu ms)\n", dt);
-			k618_cld_off(c);
+			k73_cld_off(c);
 			goto out;
 		}
 		goto again;
 	}
-	k618_cld_get_state(c, &state);
+	k73_cld_get_state(c, &state);
 	if (state == 1 || dt > 419999) {
 		if (state != 1)
 			pr_warn("ufscld: defrag off with state %d after %llu ms\n", state, dt);
-		k618_cld_off(c);
+		k73_cld_off(c);
 		goto out;
 	}
 again:
@@ -747,25 +747,25 @@ out:
 	ufshcd_rpm_put(hba);
 }
 
-struct k618_cld_attr {
+struct k73_cld_attr {
 	struct attribute attr;
-	ssize_t (*show)(struct k618_cld *c, char *buf);
-	ssize_t (*store)(struct k618_cld *c, const char *buf, size_t count);
+	ssize_t (*show)(struct k73_cld *c, char *buf);
+	ssize_t (*store)(struct k73_cld *c, const char *buf, size_t count);
 };
 
-static ssize_t k618_cld_level_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_level_show(struct k73_cld *c, char *buf)
 {
 	int level = 0;
 
-	k618_cld_get_level(c, &level);
+	k73_cld_get_level(c, &level);
 	return sysfs_emit(buf, "%d\n", level);
 }
 
-static ssize_t k618_cld_state_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_state_show(struct k73_cld *c, char *buf)
 {
 	int state = 0;
 
-	k618_cld_get_state(c, &state);
+	k73_cld_get_state(c, &state);
 	return sysfs_emit(buf, "%d\n", state);
 }
 
@@ -773,9 +773,9 @@ static ssize_t k618_cld_state_show(struct k618_cld *c, char *buf)
  * stock: write bDefragOperation = 1 (3 tries), then read dHIDAvailableSize; 1 when the write
  * fails, 2 when the read does. The write is made only where the device reports JEDEC HID.
  */
-static ssize_t k618_cld_hid_size_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_hid_size_show(struct k73_cld *c, char *buf)
 {
-	struct ufs_hba *hba = k618_mi.hba;
+	struct ufs_hba *hba = k73_mi.hba;
 	u32 v = 1;
 	int tries, rc = -EOPNOTSUPP;
 
@@ -794,21 +794,21 @@ static ssize_t k618_cld_hid_size_show(struct k618_cld *c, char *buf)
 }
 
 /* stock: bHIDState (attribute 0x39), 15 when the read fails */
-static ssize_t k618_cld_hid_state_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_hid_state_show(struct k73_cld *c, char *buf)
 {
 	u32 v = 15;
 
-	ufshcd_query_attr_retry(k618_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
+	ufshcd_query_attr_retry(k73_mi.hba, UPIU_QUERY_OPCODE_READ_ATTR,
 				QUERY_ATTR_IDN_HID_STATE, 0, 0, &v);
 	return sysfs_emit(buf, "%u\n", v);
 }
 
-static ssize_t k618_cld_trigger_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_trigger_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%d\n", c->trigger);
 }
 
-static ssize_t k618_cld_trigger_store(struct k618_cld *c, const char *buf, size_t count)
+static ssize_t k73_cld_trigger_store(struct k73_cld *c, const char *buf, size_t count)
 {
 	unsigned long long v;
 
@@ -818,19 +818,19 @@ static ssize_t k618_cld_trigger_store(struct k618_cld *c, const char *buf, size_
 		pr_info("ufscld: trigger %llu\n", v);
 	if (v != c->trigger) {
 		if (v)
-			k618_cld_on(c);
+			k73_cld_on(c);
 		else
-			k618_cld_off(c);
+			k73_cld_off(c);
 	}
 	return count;
 }
 
-static ssize_t k618_cld_interval_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_interval_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%u\n", c->interval_ms);
 }
 
-static ssize_t k618_cld_interval_store(struct k618_cld *c, const char *buf, size_t count)
+static ssize_t k73_cld_interval_store(struct k73_cld *c, const char *buf, size_t count)
 {
 	unsigned long long v;
 
@@ -844,17 +844,17 @@ static ssize_t k618_cld_interval_store(struct k618_cld *c, const char *buf, size
 	return count;
 }
 
-static ssize_t k618_cld_work_state_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_work_state_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%d\n", delayed_work_pending(&c->work) ? 1 : 0);
 }
 
-static ssize_t k618_cld_debug_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_debug_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%d\n", c->debug);
 }
 
-static ssize_t k618_cld_debug_store(struct k618_cld *c, const char *buf, size_t count)
+static ssize_t k73_cld_debug_store(struct k73_cld *c, const char *buf, size_t count)
 {
 	unsigned long long v;
 
@@ -864,75 +864,75 @@ static ssize_t k618_cld_debug_store(struct k618_cld *c, const char *buf, size_t 
 	return count;
 }
 
-static ssize_t k618_cld_block_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_block_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%d\n", c->blocked);
 }
 
-static ssize_t k618_cld_block_store(struct k618_cld *c, const char *buf, size_t count)
+static ssize_t k73_cld_block_store(struct k73_cld *c, const char *buf, size_t count)
 {
 	unsigned long long v;
 
 	if (kstrtoull(buf, 0, &v) || v > 1)
 		return -EINVAL;
 	if (v)
-		k618_cld_block(c);
+		k73_cld_block(c);
 	else
-		k618_cld_allow(c);
+		k73_cld_allow(c);
 	return count;
 }
 
-static ssize_t k618_cld_ah8_show(struct k618_cld *c, char *buf)
+static ssize_t k73_cld_ah8_show(struct k73_cld *c, char *buf)
 {
 	return sysfs_emit(buf, "%d\n", c->ah8_on);
 }
 
-static ssize_t k618_cld_ah8_store(struct k618_cld *c, const char *buf, size_t count)
+static ssize_t k73_cld_ah8_store(struct k73_cld *c, const char *buf, size_t count)
 {
 	unsigned long long v;
 
 	if (kstrtoull(buf, 0, &v) || v > 1)
 		return -EINVAL;
-	k618_cld_ah8(c, v);
+	k73_cld_ah8(c, v);
 	return count;
 }
 
-#define K618_CLD_ATTR(_name, _mode, _show, _store) \
-	static struct k618_cld_attr k618_cld_attr_##_name = { \
+#define K73_CLD_ATTR(_name, _mode, _show, _store) \
+	static struct k73_cld_attr k73_cld_attr_##_name = { \
 		.attr = { .name = #_name, .mode = _mode }, .show = _show, .store = _store }
 
-K618_CLD_ATTR(frag_level, 0444, k618_cld_level_show, NULL);
-K618_CLD_ATTR(cld_operation_status, 0444, k618_cld_state_show, NULL);
-K618_CLD_ATTR(hid_available_size, 0444, k618_cld_hid_size_show, NULL);
-K618_CLD_ATTR(hid_state, 0444, k618_cld_hid_state_show, NULL);
-K618_CLD_ATTR(trigger, 0644, k618_cld_trigger_show, k618_cld_trigger_store);
-K618_CLD_ATTR(trigger_interval, 0644, k618_cld_interval_show, k618_cld_interval_store);
-K618_CLD_ATTR(work_state, 0444, k618_cld_work_state_show, NULL);
-K618_CLD_ATTR(debug, 0644, k618_cld_debug_show, k618_cld_debug_store);
-K618_CLD_ATTR(block_suspend, 0644, k618_cld_block_show, k618_cld_block_store);
-K618_CLD_ATTR(auto_hibern8_enable, 0644, k618_cld_ah8_show, k618_cld_ah8_store);
+K73_CLD_ATTR(frag_level, 0444, k73_cld_level_show, NULL);
+K73_CLD_ATTR(cld_operation_status, 0444, k73_cld_state_show, NULL);
+K73_CLD_ATTR(hid_available_size, 0444, k73_cld_hid_size_show, NULL);
+K73_CLD_ATTR(hid_state, 0444, k73_cld_hid_state_show, NULL);
+K73_CLD_ATTR(trigger, 0644, k73_cld_trigger_show, k73_cld_trigger_store);
+K73_CLD_ATTR(trigger_interval, 0644, k73_cld_interval_show, k73_cld_interval_store);
+K73_CLD_ATTR(work_state, 0444, k73_cld_work_state_show, NULL);
+K73_CLD_ATTR(debug, 0644, k73_cld_debug_show, k73_cld_debug_store);
+K73_CLD_ATTR(block_suspend, 0644, k73_cld_block_show, k73_cld_block_store);
+K73_CLD_ATTR(auto_hibern8_enable, 0644, k73_cld_ah8_show, k73_cld_ah8_store);
 
-static struct attribute *k618_cld_attrs[] = {
-	&k618_cld_attr_frag_level.attr,
-	&k618_cld_attr_cld_operation_status.attr,
-	&k618_cld_attr_hid_available_size.attr,
-	&k618_cld_attr_hid_state.attr,
-	&k618_cld_attr_trigger.attr,
-	&k618_cld_attr_trigger_interval.attr,
-	&k618_cld_attr_work_state.attr,
-	&k618_cld_attr_debug.attr,
-	&k618_cld_attr_block_suspend.attr,
-	&k618_cld_attr_auto_hibern8_enable.attr,
+static struct attribute *k73_cld_attrs[] = {
+	&k73_cld_attr_frag_level.attr,
+	&k73_cld_attr_cld_operation_status.attr,
+	&k73_cld_attr_hid_available_size.attr,
+	&k73_cld_attr_hid_state.attr,
+	&k73_cld_attr_trigger.attr,
+	&k73_cld_attr_trigger_interval.attr,
+	&k73_cld_attr_work_state.attr,
+	&k73_cld_attr_debug.attr,
+	&k73_cld_attr_block_suspend.attr,
+	&k73_cld_attr_auto_hibern8_enable.attr,
 	NULL,
 };
-ATTRIBUTE_GROUPS(k618_cld);
+ATTRIBUTE_GROUPS(k73_cld);
 
 /* stock ufscld_attr_show/store(): the device resumed and the node lock held around each call */
-static ssize_t k618_cld_sysfs_show(struct kobject *kobj, struct attribute *attr, char *buf)
+static ssize_t k73_cld_sysfs_show(struct kobject *kobj, struct attribute *attr, char *buf)
 {
-	struct k618_cld *c = container_of(kobj, struct k618_cld, kobj);
-	struct k618_cld_attr *a = container_of(attr, struct k618_cld_attr, attr);
-	struct ufs_hba *hba = k618_mi.hba;
+	struct k73_cld *c = container_of(kobj, struct k73_cld, kobj);
+	struct k73_cld_attr *a = container_of(attr, struct k73_cld_attr, attr);
+	struct ufs_hba *hba = k73_mi.hba;
 	ssize_t rc;
 
 	if (!a->show)
@@ -948,12 +948,12 @@ static ssize_t k618_cld_sysfs_show(struct kobject *kobj, struct attribute *attr,
 	return rc;
 }
 
-static ssize_t k618_cld_sysfs_store(struct kobject *kobj, struct attribute *attr,
+static ssize_t k73_cld_sysfs_store(struct kobject *kobj, struct attribute *attr,
 				    const char *buf, size_t count)
 {
-	struct k618_cld *c = container_of(kobj, struct k618_cld, kobj);
-	struct k618_cld_attr *a = container_of(attr, struct k618_cld_attr, attr);
-	struct ufs_hba *hba = k618_mi.hba;
+	struct k73_cld *c = container_of(kobj, struct k73_cld, kobj);
+	struct k73_cld_attr *a = container_of(attr, struct k73_cld_attr, attr);
+	struct ufs_hba *hba = k73_mi.hba;
 	ssize_t rc;
 
 	if (!a->store)
@@ -969,22 +969,22 @@ static ssize_t k618_cld_sysfs_store(struct kobject *kobj, struct attribute *attr
 	return rc;
 }
 
-static const struct sysfs_ops k618_cld_sysfs_ops = {
-	.show = k618_cld_sysfs_show,
-	.store = k618_cld_sysfs_store,
+static const struct sysfs_ops k73_cld_sysfs_ops = {
+	.show = k73_cld_sysfs_show,
+	.store = k73_cld_sysfs_store,
 };
 
-static const struct kobj_type k618_cld_ktype = {
-	.release = k618_kobj_release,
-	.sysfs_ops = &k618_cld_sysfs_ops,
-	.default_groups = k618_cld_groups,
+static const struct kobj_type k73_cld_ktype = {
+	.release = k73_kobj_release,
+	.sysfs_ops = &k73_cld_sysfs_ops,
+	.default_groups = k73_cld_groups,
 };
 
 /*
  * stock ufscld_init_ops() + kioxia_init_idn() for this phone's vendor: KIOXIA below UFS 4.1, its
  * vendor flag and attributes by product line; anything else gets no ufscld
  */
-static int k618_cld_ids(struct k618_cld *c, struct ufs_hba *hba)
+static int k73_cld_ids(struct k73_cld *c, struct ufs_hba *hba)
 {
 	struct scsi_device *sdev = READ_ONCE(hba->ufs_device_wlun);
 
@@ -1008,23 +1008,23 @@ static int k618_cld_ids(struct k618_cld *c, struct ufs_hba *hba)
 	return 0;
 }
 
-static int k618_cld_init(struct ufs_hba *hba)
+static int k73_cld_init(struct ufs_hba *hba)
 {
-	struct k618_cld *c = &k618_mi.cld;
+	struct k73_cld *c = &k73_mi.cld;
 	int rc;
 
-	rc = k618_cld_ids(c, hba);
+	rc = k73_cld_ids(c, hba);
 	if (rc) {
 		dev_info(hba->dev, "ufscld: not for %.8s %.16s (spec %#x): %d\n", c->vendor,
 			 c->product, hba->dev_info.wspecversion, rc);
 		return rc;
 	}
 	mutex_init(&c->sysfs_lock);
-	INIT_DELAYED_WORK(&c->work, k618_cld_work);
+	INIT_DELAYED_WORK(&c->work, k73_cld_work);
 	c->interval_ms = 2000;
 	c->ah8_off = false;	/* stock: only SAMSUNG and SKhynix turn auto-hibern8 off */
 	c->ah8_on = ufshcd_is_auto_hibern8_supported(hba);
-	rc = kobject_init_and_add(&c->kobj, &k618_cld_ktype, &hba->dev->kobj, "ufscld");
+	rc = kobject_init_and_add(&c->kobj, &k73_cld_ktype, &hba->dev->kobj, "ufscld");
 	if (rc) {
 		kobject_put(&c->kobj);
 		return rc;
@@ -1040,64 +1040,64 @@ static int k618_cld_init(struct ufs_hba *hba)
 /* ---- probe / remove (called from ufs_qcom_probe / ufs_qcom_remove) ---- */
 
 /* the device WLUN (and its INQUIRY data) only exists once the UFS core's async scan is done */
-static void k618_ufs_mi_init_fn(struct work_struct *w)
+static void k73_ufs_mi_init_fn(struct work_struct *w)
 {
-	struct ufs_hba *hba = k618_mi.hba;
+	struct ufs_hba *hba = k73_mi.hba;
 
 	if (!READ_ONCE(hba->ufs_device_wlun)) {
-		if (++k618_mi.init_tries < 300)
-			schedule_delayed_work(&k618_mi.init_work, msecs_to_jiffies(100));
+		if (++k73_mi.init_tries < 300)
+			schedule_delayed_work(&k73_mi.init_work, msecs_to_jiffies(100));
 		else
 			dev_warn(hba->dev, "ufscld: no UFS device WLUN after 30 s\n");
 		return;
 	}
-	k618_cld_init(hba);
+	k73_cld_init(hba);
 }
 
-static void k618_ufs_mi_probe(struct ufs_hba *hba)
+static void k73_ufs_mi_probe(struct ufs_hba *hba)
 {
 	int rc;
 
-	if (!hba || k618_mi.hba)
+	if (!hba || k73_mi.hba)
 		return;
-	k618_mi.hba = hba;
-	if (k618_mon_param) {
-		rc = k618_mon_init(hba);
+	k73_mi.hba = hba;
+	if (k73_mon_param) {
+		rc = k73_mon_init(hba);
 		if (rc)
 			dev_warn(hba->dev, "ufs_monitor: not created: %d\n", rc);
 	}
-	if (k618_mi.mon.added) {
-		rc = register_trace_android_vh_ufs_send_command(k618_mon_send, NULL);
+	if (k73_mi.mon.added) {
+		rc = register_trace_android_vh_ufs_send_command(k73_mon_send, NULL);
 		if (!rc) {
-			rc = register_trace_android_vh_ufs_compl_command(k618_mon_compl, NULL);
+			rc = register_trace_android_vh_ufs_compl_command(k73_mon_compl, NULL);
 			if (rc)
-				unregister_trace_android_vh_ufs_send_command(k618_mon_send, NULL);
+				unregister_trace_android_vh_ufs_send_command(k73_mon_send, NULL);
 		}
-		k618_mi.hooks = !rc;
+		k73_mi.hooks = !rc;
 		if (rc)
 			dev_warn(hba->dev, "ufs_monitor: hooks not registered: %d\n", rc);
 	}
-	if (k618_cld_param) {
-		INIT_DELAYED_WORK(&k618_mi.init_work, k618_ufs_mi_init_fn);
-		schedule_delayed_work(&k618_mi.init_work, 0);
+	if (k73_cld_param) {
+		INIT_DELAYED_WORK(&k73_mi.init_work, k73_ufs_mi_init_fn);
+		schedule_delayed_work(&k73_mi.init_work, 0);
 	}
 }
 
-static void k618_ufs_mi_remove(struct ufs_hba *hba)
+static void k73_ufs_mi_remove(struct ufs_hba *hba)
 {
-	struct k618_cld *c = &k618_mi.cld;
-	struct k618_mon *m = &k618_mi.mon;
+	struct k73_cld *c = &k73_mi.cld;
+	struct k73_mon *m = &k73_mi.mon;
 
-	if (!hba || hba != k618_mi.hba)
+	if (!hba || hba != k73_mi.hba)
 		return;
-	if (k618_cld_param)
-		cancel_delayed_work_sync(&k618_mi.init_work);
+	if (k73_cld_param)
+		cancel_delayed_work_sync(&k73_mi.init_work);
 	if (c->present) {
 		mutex_lock(&c->sysfs_lock);
-		k618_cld_off(c);
+		k73_cld_off(c);
 		mutex_unlock(&c->sysfs_lock);
 		cancel_delayed_work_sync(&c->work);
-		k618_cld_allow(c);
+		k73_cld_allow(c);
 		c->present = false;
 	}
 	if (c->added) {
@@ -1105,11 +1105,11 @@ static void k618_ufs_mi_remove(struct ufs_hba *hba)
 		kobject_put(&c->kobj);
 		c->added = false;
 	}
-	if (k618_mi.hooks) {
-		unregister_trace_android_vh_ufs_compl_command(k618_mon_compl, NULL);
-		unregister_trace_android_vh_ufs_send_command(k618_mon_send, NULL);
+	if (k73_mi.hooks) {
+		unregister_trace_android_vh_ufs_compl_command(k73_mon_compl, NULL);
+		unregister_trace_android_vh_ufs_send_command(k73_mon_send, NULL);
 		tracepoint_synchronize_unregister();
-		k618_mi.hooks = false;
+		k73_mi.hooks = false;
 	}
 	if (m->added) {
 		kobject_del(&m->kobj);
@@ -1119,5 +1119,5 @@ static void k618_ufs_mi_remove(struct ufs_hba *hba)
 	kfree(m->issue_ns);
 	m->issue_ns = NULL;
 	m->ntags = 0;
-	k618_mi.hba = NULL;
+	k73_mi.hba = NULL;
 }

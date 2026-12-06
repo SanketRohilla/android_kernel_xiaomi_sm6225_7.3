@@ -44,7 +44,7 @@
 #endif
 
 #ifdef OPLUS_FEATURE_CHG_BASIC
-// #include <soc/oplus/system/boot_mode.h>     // bringup delete temp, boot_mode.h compile is incomplete
+// #include <soc/vendor/system/boot_mode.h>     // bringup delete temp, boot_mode.h compile is incomplete
 #include <linux/version.h>
 #include <linux/proc_fs.h>
 #include <linux/power_supply.h>
@@ -5903,7 +5903,7 @@ static int haptics_parse_dt(struct haptics_chip *chip)
 				chip->trig_irq[i] = gpio_to_irq(chip->trig_gpio[i]);
 				rc = devm_request_threaded_irq(chip->dev, chip->trig_irq[i],
 					NULL, trig_irq_handler,
-					IRQF_TRIGGER_FALLING | IRQF_ONESHOT, "oplus_trig", chip);
+					IRQF_TRIGGER_FALLING | IRQF_ONESHOT, "vendor_trig", chip);
 				if (rc < 0) {
 					dev_err(chip->dev, "trig_gpio[%d] request fail, rc=%d\n", i, rc);
 					continue;

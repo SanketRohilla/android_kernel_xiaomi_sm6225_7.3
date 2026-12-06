@@ -46,9 +46,9 @@ index aa9c23d49..75a95b465 120000
 --- a/drivers/kernelsu
 +++ b/drivers/kernelsu
 @@ -1 +1 @@
--/home/sanketrohilla/tapas-k618-build/k73/KernelSU/kernel
+-../../KernelSU/kernel
 \ No newline at end of file
-+/home/sanketrohilla/tapas-k618-build/k73/BakaSU/kernel
++../../BakaSU/kernel
 \ No newline at end of file
 diff --git a/security/Kconfig b/security/Kconfig
 index f7bf6cdc6..10cd3731b 100644

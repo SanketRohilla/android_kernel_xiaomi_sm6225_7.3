@@ -7,7 +7,7 @@
 #include <linux/scmi_pmu.h>
 #include <soc/qcom/pmu_lib.h>
 /*
- * k618: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
+ * k73: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
  * own definitions -- drivers/firmware/arm_scmi/protocols.h, found through -I$(srctree) -- not
  * soc's 5.15-era common.h, whose struct scmi_protocol_handle has no hops (6.x put it before
  * set_priv/get_priv) and whose struct scmi_xfer predates 6.x's flags. These drivers only use

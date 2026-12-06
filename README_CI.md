@@ -27,9 +27,8 @@ Target GitHub repository: **`https://github.com/SanketRohilla/android_kernel_xia
 Assemble a clean, build-artifact-free staging clone of `SanketRohilla/android_kernel_xiaomi_sm6225_7.3` (without altering your working `$K73` local git repos), commit branch `tapas-7.3.8`, create annotated snapshot tag `v7.3.8-tapas-snapshot`, and push cleanly:
 
 ```bash
-export NB=/home/sanketrohilla/tapas-k618-build
-export K73=$NB/k73
-export CI_DIR=$NB/github_ci_tapas_738
+export K73=/path/to/local/k73
+export CI_DIR=/path/to/local/github_ci_tapas_738
 export STAGE=/tmp/push_sm6225_738
 
 rm -rf "$STAGE" && mkdir -p "$STAGE"
@@ -52,11 +51,11 @@ rsync -a --exclude='.git' --exclude='*.o' --exclude='*.ko' --exclude='*.mod' \
   --exclude='*.mod.c' --exclude='.*.cmd' --exclude='modules.order' \
   --exclude='Module.symvers' --exclude='.module-common.o' \
   "$K73/vendor/" "$STAGE/vendor/"
-mkdir -p "$STAGE/src"
+mkdir -p "$STAGE/qcom-modules/vendor/qcom"
 rsync -a --exclude='.git' --exclude='*.o' --exclude='*.ko' --exclude='*.mod' \
   --exclude='*.mod.c' --exclude='.*.cmd' --exclude='modules.order' \
   --exclude='Module.symvers' \
-  "$K73/src/oplus-modules/" "$STAGE/src/oplus-modules/"
+  "$K73/qcom-modules/vendor/qcom/opensource/" "$STAGE/qcom-modules/vendor/qcom/opensource/"
 rsync -a --exclude='.git' "$K73/BakaSU/" "$STAGE/BakaSU/"
 
 # Commit & tag rollback snapshot

@@ -210,7 +210,7 @@ static int cpufreq_cdev_probe(struct platform_device *pdev)
 				cpufreq_cdev_register);
 		list_add(&cdev_data->node, &qti_cpufreq_cdev_list);
 	}
-	/* k618: the 5.15 layout, one "qcom,cpus" on the node itself, a "cpu<N>" device each */
+	/* k73: the 5.15 layout, one "qcom,cpus" on the node itself, a "cpu<N>" device each */
 	if (list_empty(&qti_cpufreq_cdev_list)) {
 		of_for_each_phandle(&it, ret, np, "qcom,cpus", NULL, 0) {
 			for_each_possible_cpu(cpu) {

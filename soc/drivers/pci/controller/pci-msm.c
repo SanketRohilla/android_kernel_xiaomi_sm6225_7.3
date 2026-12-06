@@ -58,7 +58,7 @@
  * 6.18 keeps of_pci_parse_bus_range() inside the PCI core (drivers/pci/of.c), so the one property
  * this driver wants of it is read here: "bus-range" is two cells, first and last bus number.
  */
-static int k618_of_pci_bus_range(struct device_node *node, struct resource *res)
+static int k73_of_pci_bus_range(struct device_node *node, struct resource *res)
 {
 	u32 bus_range[2];
 
@@ -3730,7 +3730,7 @@ static void msm_pcie_iatu_setup_ecam_blocker(struct msm_pcie_dev_t *dev)
 }
 
 /*
- * k618: this release reaches config space through ECAM over the DBI window. canoe's DT gives
+ * k73: this release reaches config space through ECAM over the DBI window. canoe's DT gives
  * "dm_core" the whole 256 MB (bus N at DBI + N MB) and a bus-range. kalama's (5.15 era) gives it
  * 0xf1d bytes, no bus-range, bus 1's 1 MB "conf" window right after the DBI and the I/O and memory
  * windows from DBI + 2 MB on -- so pci_ecam_create() got a window too small for one bus (ioremap of
@@ -3741,21 +3741,21 @@ static void msm_pcie_iatu_setup_ecam_blocker(struct msm_pcie_dev_t *dev)
  * = DBI + 0x1000), and it rewrites PARF_SYS_CTRL whole; msm_pcie_oper_conf refuses the other bus-0
  * functions instead.
  */
-static struct resource k618_ecam[MAX_RC_NUM];
+static struct resource k73_ecam[MAX_RC_NUM];
 
-static bool k618_small_dbi(struct msm_pcie_dev_t *dev)
+static bool k73_small_dbi(struct msm_pcie_dev_t *dev)
 {
 	return resource_size(dev->res[MSM_PCIE_RES_DM_CORE].resource) < SZ_1M;
 }
 
-static struct resource *k618_ecam_res(struct msm_pcie_dev_t *dev)
+static struct resource *k73_ecam_res(struct msm_pcie_dev_t *dev)
 {
 	struct resource *dbi = dev->res[MSM_PCIE_RES_DM_CORE].resource;
 
-	if (!k618_small_dbi(dev))
+	if (!k73_small_dbi(dev))
 		return dbi;
-	k618_ecam[dev->rc_idx] = DEFINE_RES_MEM_NAMED(dbi->start, SZ_2M, "pcie-ecam");
-	return &k618_ecam[dev->rc_idx];
+	k73_ecam[dev->rc_idx] = DEFINE_RES_MEM_NAMED(dbi->start, SZ_2M, "pcie-ecam");
+	return &k73_ecam[dev->rc_idx];
 }
 
 static int msm_pcie_oper_conf(struct pci_bus *bus, u32 devfn, int oper,
@@ -3778,8 +3778,8 @@ static int msm_pcie_oper_conf(struct pci_bus *bus, u32 devfn, int oper,
 	rc_idx = dev->rc_idx;
 	rc = (bus->number == 0);
 
-	/* k618: no ECAM blocker on kalama's layout: on bus 0 only the root port answers */
-	if (rc && devfn && k618_small_dbi(dev)) {
+	/* k73: no ECAM blocker on kalama's layout: on bus 0 only the root port answers */
+	if (rc && devfn && k73_small_dbi(dev)) {
 		*val = ~0;
 		return PCIBIOS_DEVICE_NOT_FOUND;
 	}
@@ -5074,7 +5074,7 @@ static int msm_pcie_get_clk(struct msm_pcie_dev_t *pcie_dev)
 	ret = of_property_count_elems_of_size(pdev->dev.of_node, freq_prop,
 					      sizeof(*clk_freq));
 	if (ret != total_num_clk) {
-		/* k618: kalama's DT names it clock-frequency */
+		/* k73: kalama's DT names it clock-frequency */
 		freq_prop = "clock-frequency";
 		ret = of_property_count_elems_of_size(pdev->dev.of_node, freq_prop,
 						      sizeof(*clk_freq));
@@ -6245,15 +6245,15 @@ static int msm_pcie_enable_link(struct msm_pcie_dev_t *dev)
 	msm_pcie_config_sid(dev);
 	msm_pcie_config_controller(dev);
 
-	/* k618: kalama's layout has room for buses 0 and 1 only (k618_ecam_res) */
-	if (k618_small_dbi(dev))
+	/* k73: kalama's layout has room for buses 0 and 1 only (k73_ecam_res) */
+	if (k73_small_dbi(dev))
 		num_buses = 2;
 
 	/* Assign ECAM base and limits bus 1 (cfg0) and buses 2-255 (cfg1) */
 	cfg0_ecam_base = dbi->start + SZ_1M;
 	cfg0_ecam_limit = cfg0_ecam_base + SZ_1M - 1;
 
-	if (!k618_of_pci_bus_range(dev->pdev->dev.of_node, &res))
+	if (!k73_of_pci_bus_range(dev->pdev->dev.of_node, &res))
 		num_buses = res.end - res.start + 1;
 
 	PCIE_DBG(dev, "RC%d: configure ECAM for bus range:%d\n",
@@ -6272,7 +6272,7 @@ static int msm_pcie_enable_link(struct msm_pcie_dev_t *dev)
 					cfg1_ecam_base, cfg1_ecam_limit);
 	}
 
-	if (!k618_small_dbi(dev))
+	if (!k73_small_dbi(dev))
 		msm_pcie_iatu_setup_ecam_blocker(dev);
 	return ret;
 }
@@ -6708,7 +6708,7 @@ int msm_pcie_enumerate(u32 rc_idx)
 		goto out;
 	}
 
-	cfg = pci_ecam_create(&dev->pdev->dev, k618_ecam_res(dev),
+	cfg = pci_ecam_create(&dev->pdev->dev, k73_ecam_res(dev),
 				bus->res, ecam_ops);
 	if (IS_ERR(cfg)) {
 		PCIE_ERR(dev, "PCIe: RC%d: ECAM creation failed\n",

@@ -19,7 +19,7 @@
 
 #include "f_ccid.h"
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -1008,7 +1008,7 @@ static int ccid_cdev_init(struct cdev *cdev, const struct file_operations *fops,
 	struct device *dev;
 	int ret, minor;
 
-	minor = __k618_ida_simple_get(&ccid_ida, 0, MAX_INSTANCES, GFP_KERNEL);
+	minor = __k73_ida_simple_get(&ccid_ida, 0, MAX_INSTANCES, GFP_KERNEL);
 	if (minor < 0) {
 		pr_err("%s: No more minor numbers left! rc:%d\n", __func__,
 				minor);

@@ -21,7 +21,7 @@
 
 #include "qcom_glink_native.h"
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -1185,7 +1185,7 @@ static int glink_pkt_create_device(struct device *parent,
 	if (!gpdev)
 		return -ENOMEM;
 
-	minor = __k618_ida_simple_get(&glink_pkt_minor_ida, 0, num_glink_pkt_devs,
+	minor = __k73_ida_simple_get(&glink_pkt_minor_ida, 0, num_glink_pkt_devs,
 			     GFP_KERNEL);
 	if (minor < 0) {
 		kfree(gpdev);

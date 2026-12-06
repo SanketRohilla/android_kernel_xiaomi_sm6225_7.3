@@ -22,7 +22,7 @@
 static const struct file_operations sync_file_fops;
 
 /*
- * k618 port sync_file_info -- omit_names: SYNC_IOC_FILE_INFO leaves the file's
+ * k73 port sync_file_info -- omit_names: SYNC_IOC_FILE_INFO leaves the file's
  * name and each fence's driver and timeline name empty. User space asks for a
  * fence's state and signal time with it on every frame and reads no name.
  */
@@ -282,7 +282,7 @@ static int sync_fill_fence_info(struct dma_fence *fence,
 
 	rcu_read_lock();
 
-	if (names) {	/* k618 port sync_file_info */
+	if (names) {	/* k73 port sync_file_info */
 		driver = dma_fence_driver_name(fence);
 		timeline = dma_fence_timeline_name(fence);
 
@@ -306,7 +306,7 @@ static int sync_fill_fence_info(struct dma_fence *fence,
 static long sync_file_ioctl_fence_info(struct sync_file *sync_file,
 				       unsigned long arg)
 {
-	bool names = !READ_ONCE(sync_file_omit_names);	/* k618 port sync_file_info */
+	bool names = !READ_ONCE(sync_file_omit_names);	/* k73 port sync_file_info */
 	struct sync_fence_info __user *ufence_info;
 	struct dma_fence_unwrap iter;
 	struct sync_file_info info;
@@ -341,7 +341,7 @@ static long sync_file_ioctl_fence_info(struct sync_file *sync_file,
 		return -EINVAL;
 
 	/*
-	 * k618 port sync_file_info: one record at a time, from the stack, no
+	 * k73 port sync_file_info: one record at a time, from the stack, no
 	 * allocation for the array. The walk is never left early -- the iterator
 	 * holds a reference that only its end drops -- so a fault is remembered and
 	 * the rest skipped. Chain links that signalled since the count above are

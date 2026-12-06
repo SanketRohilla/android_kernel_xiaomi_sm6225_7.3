@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * mi_memory (built as mi_memory.ko from k618_mi_memory.c): the 13 Pro's own 5.15 mi_memory.ko
+ * mi_memory (built as mi_memory.ko from k73_mi_memory.c): the 13 Pro's own 5.15 mi_memory.ko
  * ("Interface for xiaomi memory", Venco <duwenchao@xiaomi.com>, vendor_boot) rewritten for 6.18
  * from its disassembly and the older public version of the same driver (MiCode zeus-s-oss,
  * drivers/misc/mi-memory). Same paths and output formats:
@@ -712,5 +712,5 @@ static void __exit mi_memory_exit(void)
 module_init(mi_memory_init);
 module_exit(mi_memory_exit);
 
-MODULE_DESCRIPTION("Interface for xiaomi memory (k618 rewrite for 6.18)");
+MODULE_DESCRIPTION("Interface for xiaomi memory (k73 rewrite for 6.18)");
 MODULE_LICENSE("GPL");

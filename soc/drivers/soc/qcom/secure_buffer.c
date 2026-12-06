@@ -23,7 +23,7 @@
 
 #include <linux/stackdepot.h>
 /* 6.18 has no nth_page(): the memmap is contiguous */
-#define __k618_nth_page(page, n) ((page) + (n))
+#define __k73_nth_page(page, n) ((page) + (n))
 
 
 #define BATCH_MAX_SIZE SZ_2M
@@ -466,7 +466,7 @@ static inline void set_each_page_of_sg(struct sg_table *table, u64 flag)
 		if (sg->length % PAGE_SIZE)
 			npages++;
 		while (npages--)
-			set_page_private(__k618_nth_page(sg_page(sg), npages), flag);
+			set_page_private(__k73_nth_page(sg_page(sg), npages), flag);
 	}
 }
 

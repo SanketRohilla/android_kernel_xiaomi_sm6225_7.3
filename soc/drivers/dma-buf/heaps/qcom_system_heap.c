@@ -72,7 +72,7 @@
 #endif /* CONFIG_OPLUS_FEATURE_MM_OSVELTE */
 
 #ifdef CONFIG_OPLUS_FEATURE_MM_BOOSTPOOL
-#include "mm_boost_pool/oplus_boost_pool.h"
+#include "mm_boost_pool/vendor_boost_pool.h"
 #endif
 
 #if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_PAGE_POOL_REFILL)

@@ -170,7 +170,7 @@ enum {
 };
 
 /*
- * k618: XM property ids in THIS ROM's ADSP charger firmware numbering (OS4.0.24.0 vendor),
+ * k73: XM property ids in THIS ROM's ADSP charger firmware numbering (OS4.0.24.0 vendor),
  * read off the phone's own 5.15 qti_battery_charger.ko attribute by attribute. fuxi's
  * Android-T list is the same list with entries inserted, so every id past XM_PROP_REAL_TYPE
  * moved -- with fuxi's ids fg_vendor reads FG1_FCC (139) and indexes an 8-entry table with
@@ -552,13 +552,13 @@ struct battery_chg_dev {
 	/*shutdown delay is supported, dtsi config*/
 	bool			shutdown_delay_en;
 	bool			report_power_absent;
-	/* k618: as the stock 5.15 module */
+	/* k73: as the stock 5.15 module */
 	struct thermal_cooling_device	*tcd;	/* "battery": mi_thermald's charge limit */
 	struct notifier_block	charger_nb;		/* charger_notifier: board temperature */
 	int			thermal_board_temp;	/* 0.1 degC, last value sent (XM 8) */
 	struct work_struct	blank_work;		/* XM_PROP_BLANK_STATUS off the display thread */
-	struct delayed_work	k618_panel_dw;		/* k618: panel events once msm_drm is up */
-	int			k618_panel_tries;
+	struct delayed_work	k73_panel_dw;		/* k73: panel events once msm_drm is up */
+	int			k73_panel_tries;
 };
 
 static const int battery_prop_map[BATT_PROP_MAX] = {
@@ -998,7 +998,7 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 		/* Handle model response uniquely as it's a string */
 		if (pst->model && len == sizeof(*model_resp_msg)) {
 			memcpy(pst->model, model_resp_msg->model, MAX_STR_LEN);
-			pst->model[MAX_STR_LEN - 1] = '\0';	/* k618 */
+			pst->model[MAX_STR_LEN - 1] = '\0';	/* k73 */
 			ack_set = true;
 			bcdev->debug_battery_detected = !strcmp(pst->model,
 					MODEL_DEBUG_BOARD);
@@ -1052,7 +1052,7 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 		}
 		if (len == sizeof(*chg_debug_data)) {
 			if (chg_debug_data->type == CHG_ADSP_LOG) {
-				/* k618: the firmware's text need not end in a NUL */
+				/* k73: the firmware's text need not end in a NUL */
 				pr_err("[ADSP] %.*s\n", CHG_DEBUG_DATA_LEN, chg_debug_data->data);
 			} else if (chg_debug_data->type == CHG_WLS_DEBUG) {
 				memcpy(bcdev->wls_debug_data, chg_debug_data->data, CHG_DEBUG_DATA_LEN);
@@ -1062,7 +1062,7 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 			break;
 		}
 		/*
-		 * k618: the firmware pushes "battery_report" (the text right after the header) on
+		 * k73: the firmware pushes "battery_report" (the text right after the header) on
 		 * its own; stock turns it into a BATTERY_DATA_REPORT uevent for miui-services. Not a
 		 * reply to anything we sent: no ack, no "Incorrect response length".
 		 */
@@ -3122,7 +3122,7 @@ static ssize_t verify_digest_store(const struct class *c,
 
 
 	memset(kbuf_1s, 0, sizeof(kbuf_1s));
-	/* k618: at most 64 hex digits (kbuf_1s is 70 bytes, random_1s 32 + 1) */
+	/* k73: at most 64 hex digits (kbuf_1s is 70 bytes, random_1s 32 + 1) */
 	strncpy(kbuf_1s, buf, min_t(size_t, count - 1, BATTERY_DIGEST_LEN * 2));
 	StringToHex(kbuf_1s, random_1s, &i);
 	//pr_err("verify_digest_store  1s:%s \n", random_1s);
@@ -3311,7 +3311,7 @@ static ssize_t typec_mode_show(const struct class *c,
 	if (rc < 0)
 		return rc;
 
-	/* k618: bounds-checked (stock: brk #0x5512 past entry 9) */
+	/* k73: bounds-checked (stock: brk #0x5512 past entry 9) */
 	if (pst->prop[XM_PROP_TYPEC_MODE] >= ARRAY_SIZE(power_supply_usbc_text))
 		return scnprintf(buf, PAGE_SIZE, "Unknown\n");
 	return scnprintf(buf, PAGE_SIZE, "%s\n", power_supply_usbc_text[pst->prop[XM_PROP_TYPEC_MODE]]);
@@ -3546,7 +3546,7 @@ static ssize_t wls_bin_store(const struct class *c,
 		      return -EINVAL;
 		pr_err("area:%d\n", fw_area);
 	}else {
-		/* k618: no line per firmware byte, as the stock module */
+		/* k73: no line per firmware byte, as the stock module */
 		for( tmp_serial=0;
 			(tmp_serial<(count+MAX_STR_LEN-1)/MAX_STR_LEN) && (serial_number<(total_length+MAX_STR_LEN-1)/MAX_STR_LEN);
 			++tmp_serial,++serial_number)
@@ -3637,7 +3637,7 @@ static ssize_t wls_debug_store(const struct class *c,
 	req_msg.hdr.opcode = pst->opcode_set;
 
 	memset(req_msg.data, '\0', sizeof(req_msg.data));
-	/* k618: at most 199 bytes -- the array is 200, the rest stays NUL */
+	/* k73: at most 199 bytes -- the array is 200, the rest stays NUL */
 	memcpy(req_msg.data, buf, min_t(size_t, count, sizeof(req_msg.data) - 1));
 
 	rc = battery_chg_write(bcdev, &req_msg, sizeof(req_msg));
@@ -4108,7 +4108,7 @@ static ssize_t fg_vendor_show(const struct class *c,
 	if (rc < 0)
 		return rc;
 	/*
-	 * k618: the number, as the stock module prints it ("%d\n"; 5.15 shows 2). fuxi indexed
+	 * k73: the number, as the stock module prints it ("%d\n"; 5.15 shows 2). fuxi indexed
 	 * POWER_SUPPLY_VENDOR_TEXT with it (a UBSAN bounds trap). The name is pack_vendor_str.
 	 */
 	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[XM_PROP_FG_VENDOR_ID]);
@@ -4552,11 +4552,11 @@ static ssize_t request_vdm_cmd_store(const struct class *c,
 	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
 						battery_class);
 	int cmd, ret;
-	unsigned char buffer[64] = {0};	/* k618: stock zeroes it too */
+	unsigned char buffer[64] = {0};	/* k73: stock zeroes it too */
 	unsigned char data[32];
 	int ccount;
 
-	ret = sscanf(buf, "%d,%63s\n", &cmd, buffer);	/* k618: bounded */
+	ret = sscanf(buf, "%d,%63s\n", &cmd, buffer);	/* k73: bounded */
 
 	pr_info("%s:buf:%s cmd:%d, buffer:%s\n", __func__, buf, cmd, buffer);
 
@@ -4823,7 +4823,7 @@ static ssize_t power_max_show(const struct class *c,
 static CLASS_ATTR_RO(power_max);
 
 /*
- * k618: what the stock 5.15 module has besides fuxi's attributes.
+ * k73: what the stock 5.15 module has besides fuxi's attributes.
  */
 
 /* B6: the "battery" cooling device -- 16 levels, the level number itself goes to the firmware */
@@ -4863,7 +4863,7 @@ static const struct thermal_cooling_device_ops battery_tcd_ops = {
 
 /*
  * B7: Xiaomi's charger notifier chain: the three calls the stock module exports (stock exports
- * the chain head as well; nothing on 6.18 uses it, so it stays static). k618_mi_thermal
+ * the chain head as well; nothing on 6.18 uses it, so it stays static). k73_mi_thermal
  * symbol_get()s charger_notifier_call_chain and calls it from board_sensor_temp_store with event 0
  * and the board temperature in tenths of a degree (stock mi_thermal_interface divides mi_thermald's
  * milli-degrees by 100); the firmware gets it as XM_PROP_THERMAL_BOARD_TEMP.
@@ -5037,8 +5037,8 @@ static ssize_t pack_vendor_str_show(const struct class *c,
 }
 static CLASS_ATTR_RO(pack_vendor_str);
 
-/* k618: the 13 Ultra's NVT fuel gauge nodes and has_dp (its stock ids) */
-#define K618_XM_PROP_HAS_DP	218
+/* k73: the 13 Ultra's NVT fuel gauge nodes and has_dp (its stock ids) */
+#define K73_XM_PROP_HAS_DP	218
 
 static ssize_t over_peak_flag_show(const struct class *c,
 			const struct class_attribute *attr, char *buf)
@@ -5512,11 +5512,11 @@ static ssize_t has_dp_show(const struct class *c,
 	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_XM];
 	int rc;
 
-	rc = read_property_id(bcdev, pst, K618_XM_PROP_HAS_DP);
+	rc = read_property_id(bcdev, pst, K73_XM_PROP_HAS_DP);
 	if (rc < 0)
 		return rc;
 
-	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[K618_XM_PROP_HAS_DP]);
+	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[K73_XM_PROP_HAS_DP]);
 }
 static CLASS_ATTR_RO(has_dp);
 
@@ -5628,12 +5628,12 @@ static struct attribute *battery_class_attrs[] = {
 	&class_attr_fg1_seal_set.attr,
 	&class_attr_fg1_seal_state.attr,
 	&class_attr_fg1_df_check.attr,
-	/* k618: from the stock module (ids in the enum above) */
+	/* k73: from the stock module (ids in the enum above) */
 	&class_attr_thermal_board_temp.attr,
 	&class_attr_is_eu_model.attr,
 	&class_attr_pack_vendor_id.attr,
 	&class_attr_pack_vendor_str.attr,
-	/* k618: the 13 Ultra's */
+	/* k73: the 13 Ultra's */
 	&class_attr_over_peak_flag.attr,
 	&class_attr_current_deviation.attr,
 	&class_attr_power_deviation.attr,
@@ -6035,17 +6035,17 @@ static void panel_event_notifier_callback(enum panel_event_notifier_tag tag,
 		break;
 	}
 	pr_info("%s, blank_state = %d\n", __func__, bcdev->blank_state);
-	/* k618: stock writes XM_PROP_BLANK_STATUS here; we do it from a work item */
+	/* k73: stock writes XM_PROP_BLANK_STATUS here; we do it from a work item */
 	schedule_work(&bcdev->blank_work);
 }
 
 /*
- * k618: the panel this phone has, when none of a node's "panel" phandles is registered -- the
+ * k73: the panel this phone has, when none of a node's "panel" phandles is registered -- the
  * 13 Pro's second panel (42 02 0b) is in none of the DT's touch / charge-screen / thermal-screen
  * lists. Only the active panel is registered with drm, so the first one found among the DSI
  * panel nodes is it.
  */
-static struct drm_panel *k618_registered_panel(void)
+static struct drm_panel *k73_registered_panel(void)
 {
 	struct device_node *np;
 	struct drm_panel *panel;
@@ -6061,7 +6061,7 @@ static struct drm_panel *k618_registered_panel(void)
 }
 
 /*
- * k618: msm_drm loads after this driver (batch 248 against 106), so at probe no panel is
+ * k73: msm_drm loads after this driver (batch 248 against 106), so at probe no panel is
  * registered yet and the stock code gave up for good: the charger never saw a screen event.
  * Now it tries again every 5 s for 5 minutes. The stock loop also overwrote the charge-screen
  * node with the first phandle, so a second entry was looked up under the first panel.
@@ -6089,14 +6089,14 @@ static int battery_chg_register_panel_notifier(struct battery_chg_dev *bcdev)
 	}
 	of_node_put(pnode);
 	if (!active_panel) {
-		active_panel = k618_registered_panel();
+		active_panel = k73_registered_panel();
 		if (active_panel)
-			dev_info(bcdev->dev, "k618: panel events from the registered panel (not in charge-screen)\n");
+			dev_info(bcdev->dev, "k73: panel events from the registered panel (not in charge-screen)\n");
 	}
 	if (!active_panel) {
 		rc = PTR_ERR(panel);
-		if (bcdev->k618_panel_tries++ < 60)
-			schedule_delayed_work(&bcdev->k618_panel_dw, msecs_to_jiffies(5000));
+		if (bcdev->k73_panel_tries++ < 60)
+			schedule_delayed_work(&bcdev->k73_panel_dw, msecs_to_jiffies(5000));
 		else
 			dev_err(bcdev->dev, "Failed to find active panel, rc=%d\n", rc);
 		return 0;
@@ -6114,15 +6114,15 @@ static int battery_chg_register_panel_notifier(struct battery_chg_dev *bcdev)
 		return 0;
 	}
 
-	dev_info(bcdev->dev, "register panel notifier successful (try %d)\n", bcdev->k618_panel_tries);
+	dev_info(bcdev->dev, "register panel notifier successful (try %d)\n", bcdev->k73_panel_tries);
 	bcdev->notifier_cookie = cookie;
 	return 0;
 }
 
-static void k618_bc_panel_fn(struct work_struct *work)
+static void k73_bc_panel_fn(struct work_struct *work)
 {
 	struct battery_chg_dev *bcdev = container_of(to_delayed_work(work), struct battery_chg_dev,
-						     k618_panel_dw);
+						     k73_panel_dw);
 
 	battery_chg_register_panel_notifier(bcdev);
 }
@@ -6274,8 +6274,8 @@ static int battery_chg_probe(struct platform_device *pdev)
 	INIT_DELAYED_WORK( &bcdev->xm_prop_change_work, generate_xm_charge_uvent);
 	INIT_DELAYED_WORK( &bcdev->charger_debug_info_print_work, xm_charger_debug_info_print_work);
 	INIT_DELAYED_WORK( &bcdev->batt_update_work, xm_batt_update_work);
-	INIT_WORK(&bcdev->blank_work, battery_chg_blank_work);	/* k618 */
-	INIT_DELAYED_WORK(&bcdev->k618_panel_dw, k618_bc_panel_fn);	/* k618 */
+	INIT_WORK(&bcdev->blank_work, battery_chg_blank_work);	/* k73 */
+	INIT_DELAYED_WORK(&bcdev->k73_panel_dw, k73_bc_panel_fn);	/* k73 */
 	bcdev->dev = dev;
 
 	rc = battery_chg_register_panel_notifier(bcdev);
@@ -6330,7 +6330,7 @@ static int battery_chg_probe(struct platform_device *pdev)
 	}
 
 	/*
-	 * k618: the "battery" cooling device, as the stock module (and soc's driver) register it.
+	 * k73: the "battery" cooling device, as the stock module (and soc's driver) register it.
 	 * 5.15's power-supply core made one for every supply with CHARGE_CONTROL_LIMIT; 6.18's
 	 * does not, and mi_thermald limits charging only through this device. Not fatal: without
 	 * it the battery still works, unthrottled by mi_thermald.
@@ -6344,7 +6344,7 @@ static int battery_chg_probe(struct platform_device *pdev)
 		bcdev->tcd = NULL;
 	}
 
-	/* k618: mi_thermal's board temperature, as stock (charger_notifier_event) */
+	/* k73: mi_thermal's board temperature, as stock (charger_notifier_event) */
 	bcdev->charger_nb.notifier_call = charger_notifier_event;
 	charger_reg_notifier(&bcdev->charger_nb);
 
@@ -6364,7 +6364,7 @@ static int battery_chg_probe(struct platform_device *pdev)
 	bcdev->slave_fg_verify_flag = false;
 	bcdev->mtbf_current = 0;
 	bcdev->reverse_chg_flag = 0;
-	dev_err(dev, "battery_chg probe done\n");	/* k618: the %d had no argument */
+	dev_err(dev, "battery_chg probe done\n");	/* k73: the %d had no argument */
 	return 0;
 error:
 	cancel_work_sync(&bcdev->subsys_up_work);
@@ -6381,11 +6381,11 @@ static void battery_chg_remove(struct platform_device *pdev)
 	struct battery_chg_dev *bcdev = platform_get_drvdata(pdev);
 	int rc;
 
-	cancel_delayed_work_sync(&bcdev->k618_panel_dw);	/* k618 */
+	cancel_delayed_work_sync(&bcdev->k73_panel_dw);	/* k73 */
 	if (bcdev->notifier_cookie)
 		panel_event_notifier_unregister(bcdev->notifier_cookie);
-	charger_unreg_notifier(&bcdev->charger_nb);	/* k618 */
-	cancel_work_sync(&bcdev->blank_work);		/* k618 */
+	charger_unreg_notifier(&bcdev->charger_nb);	/* k73 */
+	cancel_work_sync(&bcdev->blank_work);		/* k73 */
 
 	device_init_wakeup(bcdev->dev, false);
 	debugfs_remove_recursive(bcdev->debugfs_dir);

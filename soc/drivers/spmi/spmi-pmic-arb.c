@@ -1174,12 +1174,12 @@ static u16 pmic_arb_find_apid(struct spmi_pmic_arb_bus *bus, u16 ppid)
 }
 
 /*
- * k618: the 13 Pro's device tree has one arbiter node per bus (c42d000, c432000), both naming the
+ * k73: the 13 Pro's device tree has one arbiter node per bus (c42d000, c432000), both naming the
  * same obsrvr and chnls ranges. Requesting them (devm_platform_ioremap_resource_byname) lets the
  * first node win and fails the second with -EBUSY, and with it every PMIC on that
  * bus; the phone's 5.15 driver maps them without a request (devm_ioremap), and so does this.
  */
-static void __iomem *k618_ioremap_shared(struct platform_device *pdev, const char *name)
+static void __iomem *k73_ioremap_shared(struct platform_device *pdev, const char *name)
 {
 	struct resource *res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 	void __iomem *base;
@@ -1195,11 +1195,11 @@ static int pmic_arb_get_obsrvr_chnls_v2(struct platform_device *pdev)
 	struct spmi_pmic_arb *pmic_arb = platform_get_drvdata(pdev);
 	struct resource *res;
 
-	pmic_arb->rd_base = k618_ioremap_shared(pdev, "obsrvr");
+	pmic_arb->rd_base = k73_ioremap_shared(pdev, "obsrvr");
 	if (IS_ERR(pmic_arb->rd_base))
 		return PTR_ERR(pmic_arb->rd_base);
 
-	pmic_arb->wr_base = k618_ioremap_shared(pdev, "chnls");
+	pmic_arb->wr_base = k73_ioremap_shared(pdev, "chnls");
 	if (IS_ERR(pmic_arb->wr_base))
 		return PTR_ERR(pmic_arb->wr_base);
 
@@ -2302,11 +2302,11 @@ static int spmi_pmic_arb_bus_init(struct platform_device *pdev,
 	bus->spmic = ctrl;
 	bus->id = bus_index;
 	{
-		/* k618: one node per bus in the phone's tree, which says which bus */
-		u32 k618_bus_id;
+		/* k73: one node per bus in the phone's tree, which says which bus */
+		u32 k73_bus_id;
 
-		if (!of_property_read_u32(node, "qcom,bus-id", &k618_bus_id))
-			bus->id = k618_bus_id;
+		if (!of_property_read_u32(node, "qcom,bus-id", &k73_bus_id))
+			bus->id = k73_bus_id;
 	}
 
 	if (pmic_arb->ver_ops->get_bus_resources) {

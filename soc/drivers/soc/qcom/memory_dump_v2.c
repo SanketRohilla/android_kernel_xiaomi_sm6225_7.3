@@ -1518,11 +1518,11 @@ static const struct kernel_param_ops dynamic_memdump_param_ops = {
 
 module_param_cb(enable_dynamic_memdump, &dynamic_memdump_param_ops, &dynamic_memdump_enable, 0444);
 
-/* k618: what kalama's reusable mem_dump_region is used as (see mem_dump_probe) */
-static struct reserved_mem k618_dump_rmem;
+/* k73: what kalama's reusable mem_dump_region is used as (see mem_dump_probe) */
+static struct reserved_mem k73_dump_rmem;
 
-/* k618: kalama's dump entries are direct children of the mem_dump node, not groups of them */
-static bool k618_mem_dump_flat(const struct device_node *node)
+/* k73: kalama's dump entries are direct children of the mem_dump node, not groups of them */
+static bool k73_mem_dump_flat(const struct device_node *node)
 {
 	struct device_node *child;
 
@@ -1535,8 +1535,8 @@ static bool k618_mem_dump_flat(const struct device_node *node)
 	return false;
 }
 
-/* k618: the size mem_dump_probe lays out: the two tables, then each group of static entries */
-static size_t k618_mem_dump_need(const struct device_node *node, bool flat)
+/* k73: the size mem_dump_probe lays out: the two tables, then each group of static entries */
+static size_t k73_mem_dump_need(const struct device_node *node, bool flat)
 {
 	struct device_node *child;
 	size_t need = ALIGN(sizeof(struct msm_dump_table) * 2, SZ_4K);
@@ -1588,22 +1588,22 @@ static int mem_dump_probe(struct platform_device *pdev)
 	used_size = sizeof(struct msm_dump_table) * 2;
 	used_size = ALIGN(used_size, SZ_4K);
 	/*
-	 * k618: a reusable region (CMA) belongs to the page allocator: take what the dump needs out
+	 * k73: a reusable region (CMA) belongs to the page allocator: take what the dump needs out
 	 * of it rather than using it as a carveout (whose rest is freed with free_reserved_page)
 	 */
-	flat = k618_mem_dump_flat(node);
+	flat = k73_mem_dump_flat(node);
 	if (reusable) {
 		cma = rmem->priv;
-		need = k618_mem_dump_need(node, flat);
+		need = k73_mem_dump_need(node, flat);
 		pages = cma ? cma_alloc(cma, need >> PAGE_SHIFT, 0, false) : NULL;
 		if (!pages) {
 			dev_err(&pdev->dev, "no %zu bytes for the dump in %s\n", need, rmem->name);
 			return -ENOMEM;
 		}
-		k618_dump_rmem.name = rmem->name;
-		k618_dump_rmem.base = page_to_phys(pages);
-		k618_dump_rmem.size = need;
-		rmem = &k618_dump_rmem;
+		k73_dump_rmem.name = rmem->name;
+		k73_dump_rmem.base = page_to_phys(pages);
+		k73_dump_rmem.size = need;
+		rmem = &k73_dump_rmem;
 	}
 	phys_addr = rmem->base;
 	memdump_vaddr = memremap(phys_addr, used_size, MEMREMAP_WB);
@@ -1619,7 +1619,7 @@ static int mem_dump_probe(struct platform_device *pdev)
 	}
 
 	if (flat) {
-		/* k618: the node itself is the one group of entries */
+		/* k73: the node itself is the one group of entries */
 		ret = mem_dump_alloc(pdev, (struct device_node *)node, rmem, &used_size);
 		if (ret)
 			dev_err(&pdev->dev, "static dump alloc failed\n");
@@ -1637,7 +1637,7 @@ static int mem_dump_probe(struct platform_device *pdev)
 
 	free_size = rmem->size - used_size;
 	if (free_size > 0 && cma)
-		/* k618: a part the layout did not use goes back to the CMA area */
+		/* k73: a part the layout did not use goes back to the CMA area */
 		cma_release(cma, phys_to_page(rmem->base + used_size), free_size >> PAGE_SHIFT);
 	else if (free_size > 0)
 		dynamic_mem_dump_free_rmem(rmem->base + used_size, free_size);

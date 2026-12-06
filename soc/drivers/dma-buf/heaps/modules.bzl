@@ -75,14 +75,14 @@ def register_modules(registry):
             "CONFIG_OPLUS_FEATURE_MM_BOOSTPOOL": {
                 True: [
                     # do not sort
-                    "drivers/dma-buf/heaps/mm_boost_pool/oplus_boost_pool.c",
-                    "drivers/dma-buf/heaps/mm_boost_pool/oplus_boost_pool.h",
+                    "drivers/dma-buf/heaps/mm_boost_pool/vendor_boost_pool.c",
+                    "drivers/dma-buf/heaps/mm_boost_pool/vendor_boost_pool.h",
                     "drivers/dma-buf/heaps/mm_boost_pool/trace_dma_buf.h",
                 ],
             },
             "CONFIG_OPLUS_FEATURE_MM_TA_CMA_RSV": {
                 True: [
-                    "drivers/dma-buf/heaps/mm_boost_pool/oplus_mm_cma_rsv.h",
+                    "drivers/dma-buf/heaps/mm_boost_pool/vendor_mm_cma_rsv.h",
                 ],
             },
         },
@@ -113,7 +113,7 @@ def register_modules(registry):
     )
     registry.register(
         name = "drivers/dma-buf/heaps/aizerofs",
-        out = "oplus_bsp_aizerofs.ko",
+        out = "vendor_bsp_aizerofs.ko",
         config = "CONFIG_OPLUS_FEATURE_AIZEROCOPY",
         srcs = [
             # do not sort

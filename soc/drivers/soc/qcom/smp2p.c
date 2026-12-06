@@ -227,7 +227,7 @@ static void update_oplus_smp2p_state(unsigned local_pid, unsigned remote_pid, un
 
 	state = kmalloc(sizeof(*state), GFP_KERNEL);
 	if (!state)	{
-		pr_err("oplus_smp2p: failed to allocate memory for oplus_smp2p_state\n");
+		pr_err("vendor_smp2p: failed to allocate memory for oplus_smp2p_state\n");
 		return;
 	}
 

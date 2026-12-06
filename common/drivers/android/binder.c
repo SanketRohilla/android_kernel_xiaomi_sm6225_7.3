@@ -141,7 +141,7 @@ module_param_call(stop_on_user_error, binder_set_stop_on_user_error,
 	param_get_int, &binder_stop_on_user_error, 0644);
 
 /*
- * k618 port binder_debug_off: the messages of the classes that are off unless debug_mask asks for
+ * k73 port binder_debug_off: the messages of the classes that are off unless debug_mask asks for
  * them are compiled out -- each was a variadic call, a load of the mask and a test where it stood,
  * at every lock and unlock, all along a transaction. What debug_mask has on as shipped is as it
  * was; another class's bit in it prints nothing.

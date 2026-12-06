@@ -1983,7 +1983,7 @@ static void qcom_llcc_remove(struct platform_device *pdev)
 }
 
 /*
- * k618: this phone's cache-controller node (5.15 era) gives one range for all the banks
+ * k73: this phone's cache-controller node (5.15 era) gives one range for all the banks
  * ("llcc_base", 8 MB) and one for the broadcast region ("llcc_broadcast_base"), while this driver
  * expects one range per bank ("llcc0_base", "llcc1_base", ...) followed by the broadcast ones. So
  * every bank past the first comes back -EINVAL and the driver does not probe at all, which leaves
@@ -1992,7 +1992,7 @@ static void qcom_llcc_remove(struct platform_device *pdev)
  * the phone's own driver addresses them. Returns NULL when the node is not laid out this way, and
  * the caller then does it its own way.
  */
-static struct regmap *k618_llcc_init_mmio(struct platform_device *pdev, u8 index,
+static struct regmap *k73_llcc_init_mmio(struct platform_device *pdev, u8 index,
 					  const char *name)
 {
 	struct regmap_config cfg = {
@@ -2039,10 +2039,10 @@ static struct regmap *k618_llcc_init_mmio(struct platform_device *pdev, u8 index
 static struct regmap *qcom_llcc_init_mmio(struct platform_device *pdev, u8 index,
 					  const char *name)
 {
-	struct regmap *k618 = k618_llcc_init_mmio(pdev, index, name);
+	struct regmap *k73 = k73_llcc_init_mmio(pdev, index, name);
 
-	if (k618)
-		return k618;
+	if (k73)
+		return k73;
 	void __iomem *base;
 	struct regmap_config llcc_regmap_config = {
 		.reg_bits = 32,
@@ -2226,7 +2226,7 @@ static const struct of_device_id qcom_llcc_of_match[] = {
 	{ .compatible = "qcom,sm8250-llcc", .data = &sm8250_cfgs },
 	{ .compatible = "qcom,sm8350-llcc", .data = &sm8350_cfgs },
 	{ .compatible = "qcom,sm8450-llcc", .data = &sm8450_cfgs },
-	/* k618: kalama is SM8550; the phone's devicetree uses the vendor name */
+	/* k73: kalama is SM8550; the phone's devicetree uses the vendor name */
 	{ .compatible = "qcom,kalama-llcc", .data = &sm8550_cfgs },
 	{ .compatible = "qcom,sm8550-llcc", .data = &sm8550_cfgs },
 	{ .compatible = "qcom,sm8650-llcc", .data = &sm8650_cfgs },

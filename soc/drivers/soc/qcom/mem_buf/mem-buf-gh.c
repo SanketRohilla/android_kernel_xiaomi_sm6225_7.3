@@ -1658,7 +1658,7 @@ int mem_buf_msgq_alloc(struct device *dev)
 	}
 
 	count = of_property_count_strings(dev->of_node, "qcom,msgq-names");
-	/* k618: the 13 Pro's tree names no queue; its 5.15 driver registered the one trusted_vm queue */
+	/* k73: the 13 Pro's tree names no queue; its 5.15 driver registered the one trusted_vm queue */
 	if (count == -EINVAL)
 		count = 1;
 	if (count < 0) {

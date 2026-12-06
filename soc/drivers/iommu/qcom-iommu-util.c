@@ -271,7 +271,7 @@ int qcom_iommu_get_fast_iova_range(struct device *dev, dma_addr_t *ret_iova_base
 	 * Legacy property - should be removed post kernel version 6.6.
 	 */
 	if (of_property_present(np, "qcom,iommu-dma-addr-pool"))
-		/* k618: kalama's DT (5.15 era) gives the range this way: read it as 5.15 did */
+		/* k73: kalama's DT (5.15 era) gives the range this way: read it as 5.15 did */
 		ret = of_property_walk_each_entry(dev, "qcom,iommu-dma-addr-pool",
 						  &get_addr_range_cb_data);
 	else

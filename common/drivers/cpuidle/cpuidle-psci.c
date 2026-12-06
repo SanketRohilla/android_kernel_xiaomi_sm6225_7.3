@@ -73,7 +73,7 @@ static __cpuidle int __psci_enter_domain_idle_state(struct cpuidle_device *dev,
 	u32 state = states[idx];
 	int ret;
 
-	/* k618 port psci_idle_resched: a task was woken onto this CPU meanwhile, no idle state for nothing */
+	/* k73 port psci_idle_resched: a task was woken onto this CPU meanwhile, no idle state for nothing */
 	if (!s2idle && need_resched())
 		return -1;
 
@@ -229,7 +229,7 @@ static __cpuidle int psci_enter_idle_state(struct cpuidle_device *dev,
 {
 	u32 *state = __this_cpu_read(psci_cpuidle_data.psci_states);
 
-	/* k618 port psci_idle_resched: as above */
+	/* k73 port psci_idle_resched: as above */
 	if (need_resched())
 		return -1;
 

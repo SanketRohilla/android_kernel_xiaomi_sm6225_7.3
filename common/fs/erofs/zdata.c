@@ -304,7 +304,7 @@ static struct workqueue_struct *z_erofs_workqueue __read_mostly;
 static struct kthread_worker __rcu **z_erofs_pcpu_workers;
 
 /*
- * k618 port erofs_worker_prio: the SCHED_FIFO priority of the per-CPU
+ * k73 port erofs_worker_prio: the SCHED_FIFO priority of the per-CPU
  * decompression threads (mainline has 1, sched_set_fifo_low(): behind every
  * other real-time thread). Writing it changes the threads that exist.
  */
@@ -367,7 +367,7 @@ static void erofs_destroy_percpu_workers(void)
 			kthread_destroy_worker(worker);
 	}
 	kfree(z_erofs_pcpu_workers);
-	z_erofs_pcpu_workers = NULL;	/* k618 port erofs_worker_prio */
+	z_erofs_pcpu_workers = NULL;	/* k73 port erofs_worker_prio */
 }
 
 static struct kthread_worker *erofs_init_percpu_worker(int cpu)
@@ -378,7 +378,7 @@ static struct kthread_worker *erofs_init_percpu_worker(int cpu)
 	if (IS_ERR(worker))
 		return worker;
 	if (IS_ENABLED(CONFIG_EROFS_FS_PCPU_KTHREAD_HIPRI))
-		z_erofs_worker_set_prio(worker->task);	/* k618 port erofs_worker_prio */
+		z_erofs_worker_set_prio(worker->task);	/* k73 port erofs_worker_prio */
 	return worker;
 }
 

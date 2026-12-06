@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Expected environment inputs (overridable):
-#   WS_ROOT          Root containing common/, soc/, src/oplus-modules, vendor/, BakaSU/, ci/
+#   WS_ROOT          Root containing common/, soc/, qcom-modules/, vendor/, BakaSU/, ci/
 #   CI_ROOT          Path to ci/ (scripts/, assets/, ak3_template/, docs/)
 #   VARIANT          "bakasu" (default) or "noksu"
 #   LTO_MODE         "full" (default), "thin", or "none"
@@ -16,7 +16,7 @@ CI_ROOT="${CI_ROOT:-$WS_ROOT/ci}"
 COMMON="${COMMON:-$WS_ROOT/common}"
 OUT="${OUT:-$WS_ROOT/out-gki}"
 SOC="${SOC:-$WS_ROOT/soc}"
-TP="${TP:-$WS_ROOT/src/oplus-modules/vendor/qcom/opensource}"
+TP="${TP:-$WS_ROOT/qcom-modules/vendor/qcom/opensource}"
 VENDOR="${VENDOR:-$WS_ROOT/vendor}"
 BAKASU="${BAKASU:-$WS_ROOT/BakaSU}"
 ASSETS="${ASSETS:-$CI_ROOT/assets}"
@@ -147,7 +147,7 @@ echo "kernel.release=$KREL"
 EXPECTED_KREL="7.3.8${LOCALVERSION}"
 [ "$KREL" = "$EXPECTED_KREL" ] || { echo "MISMATCH: $KREL != $EXPECTED_KREL"; exit 1; }
 
-echo "=== Phase 3: Build k73/soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
+echo "=== Phase 3: Build soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
 make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$SOC" \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   NOSTDINC_FLAGS="-nostdinc -I$SOC/include -I$SOC/include/uapi -I$SOC/arch/arm64/include" \
@@ -156,7 +156,7 @@ make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$SOC" \
 find "$SOC" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 
 make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$VENDOR/tapas-extra" \
-  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+  SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types" modules 2>&1 | tee "$LOGDIR/tapas_extra.log"
 find "$VENDOR/tapas-extra" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
@@ -235,13 +235,13 @@ FSCK_EROFS="$(command -v fsck.erofs)"
 
 python3 "$SCRIPTS/build_stage1_ci.py" \
   --kout "$OUT" --soc "$SOC" --payload "$PAYLOAD" --tpmods "$TPMODS" \
-  --oplus-mods "$WS_ROOT/src/oplus-modules" --vendor-dir "$VENDOR" \
+  --qcom-mods "$WS_ROOT/qcom-modules" --vendor-dir "$VENDOR" \
   --assets "$ASSETS" --strip "$STRIP_BIN" --check-modules "$SCRIPTS/check_modules.py" \
   --out-tar "$STAGE1_TAR"
 
 python3 "$SCRIPTS/build_vendor_dlkm_ci.py" \
   --kout "$OUT" --soc "$SOC" --payload "$PAYLOAD" --tpmods "$TPMODS" \
-  --oplus-mods "$WS_ROOT/src/oplus-modules" --vendor-dir "$VENDOR" \
+  --qcom-mods "$WS_ROOT/qcom-modules" --vendor-dir "$VENDOR" \
   --assets "$ASSETS" --strip "$STRIP_BIN" --check-modules "$SCRIPTS/check_modules.py" \
   --mkfs-erofs "$MKFS_EROFS" --fsck-erofs "$FSCK_EROFS" \
   --out-img "$VDLKM_IMG"

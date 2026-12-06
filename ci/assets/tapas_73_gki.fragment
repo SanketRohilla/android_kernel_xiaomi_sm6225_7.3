@@ -103,7 +103,7 @@ CONFIG_SPI_SPIDEV=m
 CONFIG_USB_EHSET_TEST_FIXTURE=m
 
 # --- Explicitly Disable Colliding Upstream QCOM / Legacy Modules ---
-# (Provided by k73/soc OOT or unsupported on SM6225)
+# (Provided by soc/ OOT or unsupported on SM6225)
 # CONFIG_CORESIGHT is not set
 # CONFIG_BATTERY_QCOM_BATTMGR is not set
 # CONFIG_QCOM_RPMPD is not set

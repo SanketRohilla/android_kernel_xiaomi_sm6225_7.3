@@ -42,7 +42,7 @@
 #include <linux/msm_dma_iommu_mapping.h>
 #include "adsprpc_compat.h"
 #include "adsprpc_shared.h"
-#include "k618_rpc_compat.h"
+#include "k73_rpc_compat.h"
 #include <linux/fastrpc.h>
 #include <soc/qcom/qcom_ramdump.h>
 #include <soc/qcom/minidump.h>
@@ -55,7 +55,7 @@
 #include <linux/soc/qcom/pdr.h>
 #include <linux/soc/qcom/qmi.h>
 #include <linux/mem-buf.h>
-/* k618: gone in 6.x, folded into dma-mapping */
+/* k73: gone in 6.x, folded into dma-mapping */
 #include <asm/arch_timer.h>
 #include <linux/genalloc.h>
 

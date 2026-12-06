@@ -39,7 +39,7 @@
 #include <asm/ioctls.h>
 #include <asm-generic/termios.h>
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -1712,7 +1712,7 @@ static struct f_cdev *f_cdev_alloc(char *func_name, int portno)
 		}
 	}
 
-	ret = __k618_ida_simple_get(&chardev_ida, 0, 0, GFP_KERNEL);
+	ret = __k73_ida_simple_get(&chardev_ida, 0, 0, GFP_KERNEL);
 	if (ret >= NUM_INSTANCE) {
 		ida_free(&chardev_ida, ret);
 		mutex_unlock(&chardev_ida_lock);

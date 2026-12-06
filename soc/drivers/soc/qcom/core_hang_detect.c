@@ -250,10 +250,10 @@ static const struct of_device_id msm_hang_detect_table[] = {
 };
 
 /*
- * k618: struct bus_type has no dev_root since 6.4; bus_get_dev_root() takes a reference to the
+ * k73: struct bus_type has no dev_root since 6.4; bus_get_dev_root() takes a reference to the
  * same device, which this module holds for as long as it is loaded.
  */
-static struct kobject *k618_cpu_subsys_kobj(void)
+static struct kobject *k73_cpu_subsys_kobj(void)
 {
 	static struct device *root;
 
@@ -351,7 +351,7 @@ static int msm_hang_detect_probe(struct platform_device *pdev)
 	}
 
 	ret = kobject_init_and_add(&hang_det->kobj, &core_ktype,
-			k618_cpu_subsys_kobj(), "%s_%s",
+			k73_cpu_subsys_kobj(), "%s_%s",
 			"hang_detect", name);
 	if (ret) {
 		pr_err("%s: Error in creation kobject_add\n", __func__);

@@ -447,7 +447,7 @@ static int cc_cooling_probe(struct platform_device *pdev)
 		if (dev_phandle)
 			of_node_put(dev_phandle);
 
-		/* k618: the 5.15 layout, one CPU per cluster in one "qcom,cpus" list */
+		/* k73: the 5.15 layout, one CPU per cluster in one "qcom,cpus" list */
 		cpu_count = count ? 0 : of_count_phandle_with_args(subsys_np, "qcom,cpus", NULL);
 		for (idx = 0; idx < cpu_count && count < CPU_MAP_CT; idx++) {
 			dev_phandle = of_parse_phandle(subsys_np, "qcom,cpus", idx);

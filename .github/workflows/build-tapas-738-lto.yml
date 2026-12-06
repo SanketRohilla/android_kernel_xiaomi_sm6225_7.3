@@ -76,9 +76,9 @@ jobs:
         with:
           path: ws
 
-      - name: Cache AOSP Clang r584948c & kernel-build-tools prebuilts
-        id: cache-prebuilts
-        uses: actions/cache@v4
+      - name: Restore AOSP Clang r584948c & kernel-build-tools cache
+        id: restore-prebuilts
+        uses: actions/cache/restore@v4
         with:
           path: prebuilts
           key: tapas-738-prebuilts-r584948c-kbt2026-${{ runner.os }}-v1
@@ -134,6 +134,13 @@ jobs:
           echo "$CLANG_VER" | grep -q "Android"
           echo "$CLANG_VER" | grep -q "r584948c"
           ld.lld --version | head -n 1
+
+      - name: Save AOSP Clang r584948c & kernel-build-tools cache (persists even if build fails)
+        if: steps.restore-prebuilts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: prebuilts
+          key: ${{ steps.restore-prebuilts.outputs.cache-primary-key }}
 
       - name: Build Full LTO (-O2) Kernel, OOT Modules & Universal AnyKernel3 Zip (${{ matrix.variant }})
         env:

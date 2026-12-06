@@ -17,7 +17,7 @@
 #include <linux/devcoredump.h>
 #include <linux/soc/qcom/mdt_loader.h>
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -316,7 +316,7 @@ void *qcom_create_ramdump_device(const char *dev_name, struct device *parent)
 		return NULL;
 
 	/* get a minor number */
-	minor = __k618_ida_simple_get(&rd_minor_id, 0, RAMDUMP_NUM_DEVICES,
+	minor = __k73_ida_simple_get(&rd_minor_id, 0, RAMDUMP_NUM_DEVICES,
 			GFP_KERNEL);
 	if (minor < 0) {
 		pr_err("%s: No more minor numbers left! rc:%d\n", __func__,

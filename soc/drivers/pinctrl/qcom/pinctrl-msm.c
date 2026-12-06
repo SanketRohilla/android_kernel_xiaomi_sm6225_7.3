@@ -304,7 +304,7 @@ static int msm_pinmux_set_mux(struct pinctrl_dev *pctldev,
 	} else {
 		val &= ~mask;
 		val |= i << g->mux_bit;
-		/* Claim ownership of pin if egpio capable -- k618: with or without an egpio
+		/* Claim ownership of pin if egpio capable -- k73: with or without an egpio
 		 * function, as 5.15's core did (kalama's data names none) */
 		if (val & BIT(g->egpio_present))
 			val |= BIT(g->egpio_enable);

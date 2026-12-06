@@ -146,7 +146,7 @@ struct adsp_data {
 	bool dma_phys_below_32b;
 	bool check_status;
 	bool early_boot;
-	bool k618_dsm_setup;
+	bool k73_dsm_setup;
 };
 
 struct qcom_adsp {
@@ -1375,11 +1375,11 @@ static int adsp_stop(struct rproc *rproc)
 	ret = qcom_scm_pas_shutdown(adsp->pas_id);
 	if (ret && adsp->decrypt_shutdown)
 		ret = adsp_shutdown_poll_decrypt(adsp);
-	else if (ret)	/* k618: as 5.15 did for kalama */
+	else if (ret)	/* k73: as 5.15 did for kalama */
 		ret = qcom_scm_pas_shutdown_retry(adsp->pas_id);
 
 	if (ret && qcom_device_shutdown_in_progress)
-		dev_err(adsp->dev, "k618: %s failed to shut down (%d); the system is going down\n",
+		dev_err(adsp->dev, "k73: %s failed to shut down (%d); the system is going down\n",
 			rproc->name, ret);
 	else if (ret)
 		panic("Panicking, remoteproc %s failed to shutdown.\n", rproc->name);
@@ -1387,7 +1387,7 @@ static int adsp_stop(struct rproc *rproc)
 	if (adsp->dtb_pas_id) {
 		ret = qcom_scm_pas_shutdown(adsp->dtb_pas_id);
 		if (ret && qcom_device_shutdown_in_progress)
-			dev_err(adsp->dev, "k618: %s dtb failed to shut down (%d)\n", rproc->name, ret);
+			dev_err(adsp->dev, "k73: %s dtb failed to shut down (%d)\n", rproc->name, ret);
 		else if (ret)
 			panic("Panicking, remoteproc %s dtb failed to shutdown.\n", rproc->name);
 	}
@@ -1883,15 +1883,15 @@ static int q6v5_debugfs_init(struct qcom_q6v5 *q6v5)
 }
 
 /*
- * k618: the phone's own 5.15 driver gives the modem its DSM memory once, at probe, before the modem
+ * k73: the phone's own 5.15 driver gives the modem its DSM memory once, at probe, before the modem
  * is ever started: the no-map region that mpss_dsm_mem_reg points at goes from HLOS to the modem's
  * MSA VM, read-write (setup_mpss_dsm_mem, needs_dsm_mem_setup). This release's driver has no such
  * step. Without it the modem crashes about 34 ms after it starts (6.12), or the kernel log stops
  * about 0.7 s after the modem's firmware is loaded (6.18).
  */
-static bool k618_dsm_done;
+static bool k73_dsm_done;
 
-static int k618_mpss_dsm_setup(struct platform_device *pdev)
+static int k73_mpss_dsm_setup(struct platform_device *pdev)
 {
 	struct qcom_scm_vmperm dst = { .vmid = QCOM_SCM_VMID_MSS_MSA, .perm = QCOM_SCM_PERM_RW };
 	u64 src = BIT(QCOM_SCM_VMID_HLOS);
@@ -1899,7 +1899,7 @@ static int k618_mpss_dsm_setup(struct platform_device *pdev)
 	struct resource res;
 	int ret;
 
-	if (k618_dsm_done)
+	if (k73_dsm_done)
 		return 0;
 	node = of_parse_phandle(pdev->dev.of_node, "mpss_dsm_mem_reg", 0);
 	if (!node) {
@@ -1917,8 +1917,8 @@ static int k618_mpss_dsm_setup(struct platform_device *pdev)
 		dev_err(&pdev->dev, "hyp assign for mpss dsm mem failed: %d\n", ret);
 		return ret;
 	}
-	dev_info(&pdev->dev, "k618: mpss dsm mem %pR given to the modem\n", &res);
-	k618_dsm_done = true;
+	dev_info(&pdev->dev, "k73: mpss dsm mem %pR given to the modem\n", &res);
+	k73_dsm_done = true;
 	return 0;
 }
 
@@ -1945,9 +1945,9 @@ static int adsp_probe(struct platform_device *pdev)
 	if (ret < 0 && ret != -EINVAL)
 		return ret;
 
-	/* k618: the modem's DSM memory first, as the phone's 5.15 driver does (K618_PAS_DSM) */
-	if (desc->k618_dsm_setup && !strcmp(fw_name, "modem.mdt")) {
-		ret = k618_mpss_dsm_setup(pdev);
+	/* k73: the modem's DSM memory first, as the phone's 5.15 driver does (K73_PAS_DSM) */
+	if (desc->k73_dsm_setup && !strcmp(fw_name, "modem.mdt")) {
+		ret = k73_mpss_dsm_setup(pdev);
 		if (ret)
 			return ret;
 	}
@@ -3082,7 +3082,7 @@ static const struct adsp_data alor_soccp_resource = {
 
 /*
  * kalama, from Xiaomi's 5.15 driver: its qmp_name is load_state here; the modem's DSM setup is
- * k618_dsm_setup (k618_mpss_dsm_setup); 5.15's free_after_auth_reset has no counterpart here
+ * k73_dsm_setup (k73_mpss_dsm_setup); 5.15's free_after_auth_reset has no counterpart here
  */
 static const struct adsp_data kalama_adsp_resource = {
 	.crash_reason_smem = 423,
@@ -3128,7 +3128,7 @@ static const struct adsp_data kalama_mpss_resource = {
 	.sysmon_name = "modem",
 	.ssctl_id = 0x12,
 	.dma_phys_below_32b = true,
-	.k618_dsm_setup = true,
+	.k73_dsm_setup = true,
 };
 
 static const struct of_device_id adsp_of_match[] = {

@@ -4,7 +4,7 @@
  */
 
 /*
- * k618: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
+ * k73: the SCMI core is the kernel's own (built in), so a protocol is built against the core's
  * own definitions -- drivers/firmware/arm_scmi/protocols.h, found through -I$(srctree) -- not
  * soc's 5.15-era common.h, whose struct scmi_protocol_handle has no hops (6.x put it before
  * set_priv/get_priv) and whose struct scmi_xfer predates 6.x's flags. These drivers only use
@@ -169,7 +169,7 @@ static int scmi_freq_map(const struct scmi_protocol_handle *ph, u32 hw_type,
 	struct map_table *tbl, *src = buf;
 
 	/*
-	 * k618: sizeof(*msg) is 124 bytes, more than 6.18's mailbox payload (104) -- -ERANGE
+	 * k73: sizeof(*msg) is 124 bytes, more than 6.18's mailbox payload (104) -- -ERANGE
 	 * below. Only a CPUCP-run monitor sends it; this phone's DT has none.
 	 */
 	if (nr_rows > MAX_MAP_ENTRIES)
@@ -299,7 +299,7 @@ static int scmi_get_timestamp(const struct scmi_protocol_handle *ph, void *buf)
 	int ret = 0;
 	struct scmi_xfer *t;
 
-	/* k618: exact sizes (6.18 refuses rx 128, see c1dcvs_vendor.c), the xfer put on every path */
+	/* k73: exact sizes (6.18 refuses rx 128, see c1dcvs_vendor.c), the xfer put on every path */
 	ret = ph->xops->xfer_get_init(ph, MEMLAT_GET_TIMESTAMP, sizeof(u32),
 				      sizeof(u64), &t);
 	if (ret)

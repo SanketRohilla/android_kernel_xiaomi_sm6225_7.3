@@ -6,7 +6,7 @@
  * 6.18: where it copies schedutil's skeleton it follows 6.18's kernel/sched/cpufreq_schedutil.c,
  * and its built-in tunables are the values the 5.15 kernel's user-space tuning module wrote, so
  * that the kernel alone runs as the phone did there (sx_tunables_defaults()).
- * kernel-6.18/k618_sched.py lists what differs from 5.15 and why.
+ * tapas Linux 7.3 port lists what differs from 5.15 and why.
  *
  * It takes the scheduler's utilisation as schedutil does and differs from it in these rules:
  *

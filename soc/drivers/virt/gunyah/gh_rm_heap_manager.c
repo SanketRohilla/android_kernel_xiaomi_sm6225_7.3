@@ -532,7 +532,7 @@ static int __init gh_rm_heap_manager_init(void)
 out_err:
 	kfree(rm_heap_manager);
 	rm_heap_manager = NULL;
-	/* k618: without the hypervisor's heap management the module stays, the feature off */
+	/* k73: without the hypervisor's heap management the module stays, the feature off */
 	return ret == -ENOMEM ? ret : 0;
 }
 module_init(gh_rm_heap_manager_init);

@@ -17,7 +17,7 @@
 #include <linux/cpu_cooling.h>
 #include <linux/idr.h>
 /* 6.18 has no ida_simple_*(): the same with ida_alloc_*() */
-static inline int __k618_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
+static inline int __k73_ida_simple_get(struct ida *ida, unsigned int start, unsigned int end, gfp_t gfp)
 {
 	return end ? ida_alloc_range(ida, start, end - 1, gfp) : ida_alloc_min(ida, start, gfp);
 }
@@ -112,7 +112,7 @@ static int lmh_cpu_vdd_probe(struct platform_device *pdev)
 	}
 
 	mutex_lock(&lmh_cpu_vdd_lock);
-	ret = __k618_ida_simple_get(&lmh_cpu_vdd_ida, 0, 0, GFP_KERNEL);
+	ret = __k73_ida_simple_get(&lmh_cpu_vdd_ida, 0, 0, GFP_KERNEL);
 	if (ret < 0) {
 		dev_err(&pdev->dev, "Failed to create ida\n");
 		goto unlock_exit;

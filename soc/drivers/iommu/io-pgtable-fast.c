@@ -21,14 +21,14 @@
 #include <linux/qcom-io-pgtable.h>
 #include "drivers/iommu/iommu-pages.h"
 /* 6.18's iommu-pages: zeroed memory by its address, the size in bytes */
-static struct page *__k618_iommu_alloc_page(gfp_t gfp)
+static struct page *__k73_iommu_alloc_page(gfp_t gfp)
 {
 	void *virt = iommu_alloc_pages_sz(gfp, PAGE_SIZE);
 
 	return virt ? virt_to_page(virt) : NULL;
 }
 
-static void __k618_iommu_free_page(struct page *page)
+static void __k73_iommu_free_page(struct page *page)
 {
 	if (page)
 		iommu_free_pages(page_address(page));
@@ -559,7 +559,7 @@ av8l_fast_prepopulate_pgtables(struct av8l_fast_io_pgtable *data,
 	if (!pages)
 		return -ENOMEM;
 
-	page = __k618_iommu_alloc_page(GFP_KERNEL);
+	page = __k73_iommu_alloc_page(GFP_KERNEL);
 	if (!page)
 		goto err_free_pages_arr;
 	pages[pg++] = page;
@@ -573,7 +573,7 @@ av8l_fast_prepopulate_pgtables(struct av8l_fast_io_pgtable *data,
 			++i, pud = pud_next(pud, end)) {
 		av8l_fast_iopte pte, *ptep;
 
-		page = __k618_iommu_alloc_page(GFP_KERNEL);
+		page = __k73_iommu_alloc_page(GFP_KERNEL);
 		if (!page)
 			goto err_free_pages;
 		pages[pg++] = page;
@@ -597,7 +597,7 @@ av8l_fast_prepopulate_pgtables(struct av8l_fast_io_pgtable *data,
 			av8l_fast_iopte pte, *pudp;
 			void *addr;
 
-			page = __k618_iommu_alloc_page(GFP_KERNEL);
+			page = __k73_iommu_alloc_page(GFP_KERNEL);
 			if (!page)
 				goto err_free_pages;
 			pages[pg++] = page;
@@ -631,7 +631,7 @@ av8l_fast_prepopulate_pgtables(struct av8l_fast_io_pgtable *data,
 
 err_free_pages:
 	for (i = 0; i < pg; ++i)
-		__k618_iommu_free_page(pages[i]);
+		__k73_iommu_free_page(pages[i]);
 err_free_pages_arr:
 	kvfree(pages);
 	return -ENOMEM;
@@ -727,7 +727,7 @@ static void av8l_fast_free_pgtable(struct io_pgtable *iop)
 
 	vunmap(data->pmds);
 	for (i = 0; i < data->nr_pages; ++i)
-		__k618_iommu_free_page(data->pages[i]);
+		__k73_iommu_free_page(data->pages[i]);
 	kvfree(data->pages);
 	kfree(data);
 }

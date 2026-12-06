@@ -30,7 +30,7 @@
 #include "mm/slab.h"
 #include "mm/internal.h"
 /* 6.18 walks all dma-bufs with dma_buf_iter_begin() / _next() (6.12's Android kernel had this) */
-static int __k618_get_dmabuf_debugfs_data(int (*fn)(const struct dma_buf *, void *), void *priv)
+static int __k73_get_dmabuf_debugfs_data(int (*fn)(const struct dma_buf *, void *), void *priv)
 {
 	struct dma_buf *dmabuf;
 	int ret = 0;
@@ -1193,7 +1193,7 @@ static void md_dma_buf_info(char *m, size_t dump_size)
 			"size", "flags", "mode", "count", "ino");
 	buf.offset = ret;
 
-	ret = __k618_get_dmabuf_debugfs_data(dump_bufinfo, (void *)&dma_buf_priv);
+	ret = __k73_get_dmabuf_debugfs_data(dump_bufinfo, (void *)&dma_buf_priv);
 	if (ret)
 		pr_err("Error occurred during dmabuf debugfs data collection!\n");
 

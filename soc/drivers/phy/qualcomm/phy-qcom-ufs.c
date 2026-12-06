@@ -744,7 +744,7 @@ void ufs_qcom_phy_set_src_clk_h8_enter(struct phy *generic_phy)
 	err = clk_set_parent(ufs_qcom_phy->rx_sym0_mux_clk,
 			     ufs_qcom_phy->ref_clk_src);
 	if (err)
-		/* k618: as on 5.15, where the same call fails unchecked (see k618_kalama.py) */
+		/* k73: as on 5.15, where the same call fails unchecked (see k73_kalama.py) */
 		dev_dbg(dev, "%s: fail rx_sym0_mux_clk %d\n", __func__, err);
 
 	err = clk_set_parent(ufs_qcom_phy->rx_sym1_mux_clk,
@@ -781,7 +781,7 @@ void ufs_qcom_phy_set_src_clk_h8_exit(struct phy *generic_phy)
 	err = clk_set_parent(ufs_qcom_phy->rx_sym0_mux_clk,
 			     ufs_qcom_phy->rx_sym0_phy_clk);
 	if (err)
-		/* k618: as on 5.15, where the same call fails unchecked (see k618_kalama.py) */
+		/* k73: as on 5.15, where the same call fails unchecked (see k73_kalama.py) */
 		dev_dbg(dev, "%s: fail rx_sym0_mux_clk %d\n", __func__, err);
 
 	err = clk_set_parent(ufs_qcom_phy->rx_sym1_mux_clk,

@@ -1009,10 +1009,10 @@ static irqreturn_t arm_smmu_context_fault(int irq, void *dev)
 			print_fault_regs(smmu_domain, smmu, idx);
 			arm_smmu_verify_fault(smmu_domain, smmu, idx);
 		}
-		/* k618: no client handler took it -- printed, not a BUG() (k618_kalama.py) */
+		/* k73: no client handler took it -- printed, not a BUG() (k73_kalama.py) */
 		if (!smmu_domain->fault_model.non_fatal)
 			dev_err_ratelimited(smmu->dev,
-				"k618: unhandled context fault on a bank the tree calls fatal, carrying on\n");
+				"k73: unhandled context fault on a bank the tree calls fatal, carrying on\n");
 	}
 	if (ret != -EBUSY) {
 		arm_smmu_cb_write(smmu, idx, ARM_SMMU_CB_FSR, fsr);
@@ -1654,7 +1654,7 @@ static void arm_smmu_destroy_domain_context(struct arm_smmu_domain *smmu_domain)
  * 6.18's iommu_ops has no pgsize_bitmap: the page sizes of all SMMUs, which 6.12's core gave a
  * new domain (attaching it restricts them to its own SMMU's)
  */
-static unsigned long k618_arm_smmu_pgsize_bitmap = -1UL;
+static unsigned long k73_arm_smmu_pgsize_bitmap = -1UL;
 
 static struct iommu_domain *arm_smmu_domain_alloc_paging(struct device *dev)
 {
@@ -1674,7 +1674,7 @@ static struct iommu_domain *arm_smmu_domain_alloc_paging(struct device *dev)
 	spin_lock_init(&smmu_domain->sync_lock);
 	spin_lock_init(&smmu_domain->iotlb_gather_lock);
 	smmu_domain->secure_vmid = VMID_INVAL;
-	smmu_domain->domain.pgsize_bitmap = k618_arm_smmu_pgsize_bitmap;
+	smmu_domain->domain.pgsize_bitmap = k73_arm_smmu_pgsize_bitmap;
 
 	return &smmu_domain->domain;
 }
@@ -2670,12 +2670,12 @@ static int arm_smmu_of_xlate(struct device *dev,
 }
 
 /*
- * k618: kalama's DT (5.15 era) limits a device's IOVAs with qcom,iommu-dma-addr-pool, not with
+ * k73: kalama's DT (5.15 era) limits a device's IOVAs with qcom,iommu-dma-addr-pool, not with
  * iommu-addresses. Reserve everything outside the pool(s), as 5.15's
  * qcom_iommu_generate_resv_regions() did, so that the DMA layer allocates inside them (the entries
  * are sorted, as in the DT; qcom_iommu_get_fast_iova_range reads the same property).
  */
-static int k618_of_cells(struct device_node *np, const char *prop, int def)
+static int k73_of_cells(struct device_node *np, const char *prop, int def)
 {
 	struct device_node *anc;
 	u32 cells;
@@ -2689,7 +2689,7 @@ static int k618_of_cells(struct device_node *np, const char *prop, int def)
 	return def;
 }
 
-static void k618_addr_pool_resv_regions(struct device *dev, struct device_node *np,
+static void k73_addr_pool_resv_regions(struct device *dev, struct device_node *np,
 					struct list_head *head)
 {
 	struct iommu_resv_region *region;
@@ -2700,8 +2700,8 @@ static void k618_addr_pool_resv_regions(struct device *dev, struct device_node *
 	p = of_get_property(np, "qcom,iommu-dma-addr-pool", &len);
 	if (!p)
 		return;
-	naddr = k618_of_cells(np, "#address-cells", 1);
-	nsize = k618_of_cells(np, "#size-cells", 1);
+	naddr = k73_of_cells(np, "#address-cells", 1);
+	nsize = k73_of_cells(np, "#size-cells", 1);
 	if (!naddr || !nsize || len % ((naddr + nsize) * sizeof(u32))) {
 		dev_err(dev, "unusable qcom,iommu-dma-addr-pool\n");
 		return;
@@ -2737,9 +2737,9 @@ static void arm_smmu_get_resv_regions(struct device *dev,
 		if (!np)
 			np = dev->of_node;
 
-		/* k618: kalama's legacy pool, handled as 5.15 did */
+		/* k73: kalama's legacy pool, handled as 5.15 did */
 		if (of_property_present(np, "qcom,iommu-dma-addr-pool"))
-			k618_addr_pool_resv_regions(dev, np, head);
+			k73_addr_pool_resv_regions(dev, np, head);
 	}
 
 	region = iommu_alloc_resv_region(MSI_IOVA_BASE, MSI_IOVA_LENGTH,
@@ -3116,7 +3116,7 @@ static int arm_smmu_handoff_cbs(struct arm_smmu_device *smmu)
 {
 	u32 i, smr, s2cr;
 	u32 index;
-	int k618_pinned = 0;
+	int k73_pinned = 0;
 	struct arm_smmu_smr	smrs;
 	struct arm_smmu_smr	*handoff_smrs;
 	int num_handoff_smrs;
@@ -3198,7 +3198,7 @@ static int arm_smmu_handoff_cbs(struct arm_smmu_device *smmu)
 
 				smmu->s2crs[i].pinned = true;
 				bitmap_set(smmu->context_map, smmu->s2crs[i].cbndx, 1);
-				k618_pinned++;
+				k73_pinned++;
 
 				if (!(smmu->options & ARM_SMMU_OPT_MULTI_MATCH_HANDOFF_SMR)) {
 					handoff_smrs[index].valid = false;
@@ -3215,7 +3215,7 @@ static int arm_smmu_handoff_cbs(struct arm_smmu_device *smmu)
 	}
 
 	dev_notice(smmu->dev, "\tpreserved %d qcom,handoff-smrs boot mapping%s\n",
-		   k618_pinned, k618_pinned > 1 ? "s" : "");
+		   k73_pinned, k73_pinned > 1 ? "s" : "");
 	kfree(handoff_smrs);
 
 	return 0;
@@ -3409,10 +3409,10 @@ static int arm_smmu_device_cfg_probe(struct arm_smmu_device *smmu)
 	if (smmu->features & ARM_SMMU_FEAT_FMT_AARCH64_64K)
 		smmu->pgsize_bitmap |= SZ_64K | SZ_512M;
 
-	if (k618_arm_smmu_pgsize_bitmap == -1UL)
-		k618_arm_smmu_pgsize_bitmap = smmu->pgsize_bitmap;
+	if (k73_arm_smmu_pgsize_bitmap == -1UL)
+		k73_arm_smmu_pgsize_bitmap = smmu->pgsize_bitmap;
 	else
-		k618_arm_smmu_pgsize_bitmap |= smmu->pgsize_bitmap;
+		k73_arm_smmu_pgsize_bitmap |= smmu->pgsize_bitmap;
 	dev_notice(smmu->dev, "\tSupported page sizes: 0x%08lx\n",
 		   smmu->pgsize_bitmap);
 

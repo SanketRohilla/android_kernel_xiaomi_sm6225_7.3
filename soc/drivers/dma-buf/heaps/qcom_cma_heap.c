@@ -43,7 +43,7 @@ struct cma_heap {
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_TA_CMA_RSV)
 /* include oplus function */
-#include "mm_boost_pool/oplus_mm_cma_rsv.h"
+#include "mm_boost_pool/vendor_mm_cma_rsv.h"
 #endif /* CONFIG_OPLUS_FEATURE_MM_TA_CMA_RSV */
 
 static void cma_heap_free(struct qcom_sg_buffer *buffer)

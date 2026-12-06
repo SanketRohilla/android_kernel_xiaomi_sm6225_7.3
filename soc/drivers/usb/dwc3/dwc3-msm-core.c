@@ -6123,8 +6123,8 @@ static void dwc3_msm_override_pm_ops(struct device *dev, struct dev_pm_ops *pm_o
 	dev->driver->pm = pm_ops;
 }
 
-/* k618: num-hc-interrupters for the USB audio offload's interrupter (see k618_kalama.py) */
-static void k618_dwc3_hc_interrupters(struct device *dev, struct device_node *dwc3_node)
+/* k73: num-hc-interrupters for the USB audio offload's interrupter (see k73_kalama.py) */
+static void k73_dwc3_hc_interrupters(struct device *dev, struct device_node *dwc3_node)
 {
 	struct device_node *qmi;
 	struct property *prop;
@@ -6152,7 +6152,7 @@ static void k618_dwc3_hc_interrupters(struct device *dev, struct device_node *dw
 		kfree(prop);
 		return;
 	}
-	dev_info(dev, "k618: num-hc-interrupters %u (USB audio offload uses interrupter %u)\n",
+	dev_info(dev, "k73: num-hc-interrupters %u (USB audio offload uses interrupter %u)\n",
 		 intr + 1, intr);
 }
 
@@ -6190,7 +6190,7 @@ static int dwc3_msm_core_init(struct dwc3_msm *mdwc)
 		goto err;
 	}
 
-	k618_dwc3_hc_interrupters(mdwc->dev, dwc3_node);
+	k73_dwc3_hc_interrupters(mdwc->dev, dwc3_node);
 	ret = of_platform_populate(node, NULL, NULL, mdwc->dev);
 	if (ret) {
 		dev_err(mdwc->dev,

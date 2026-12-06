@@ -917,7 +917,7 @@ int cpucp_pmu_init(struct scmi_device *sdev)
 
 	if (!sdev || !sdev->handle)
 		return -EINVAL;
-	/* k618: qcom-pmu not probed yet (no shared page mapped): try again, do not give up */
+	/* k73: qcom-pmu not probed yet (no shared page mapped): try again, do not give up */
 	if (!pmu_base)
 		return qcom_pmu_inited ? -ENODEV : -EPROBE_DEFER;
 

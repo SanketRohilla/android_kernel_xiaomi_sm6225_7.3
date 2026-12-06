@@ -17,7 +17,7 @@
 #endif
 
 #ifdef CONFIG_OPLUS_FEATURE_MM_BOOSTPOOL
-#include "mm_boost_pool/oplus_boost_pool.h"
+#include "mm_boost_pool/vendor_boost_pool.h"
 #endif
 
 struct qcom_system_heap {

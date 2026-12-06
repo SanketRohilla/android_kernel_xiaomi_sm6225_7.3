@@ -2541,7 +2541,7 @@ index 000000000..aa9c23d49
 --- /dev/null
 +++ b/drivers/kernelsu
 @@ -0,0 +1 @@
-+/home/sanketrohilla/tapas-k618-build/k73/KernelSU/kernel
++../../KernelSU/kernel
 \ No newline at end of file
 diff --git a/drivers/mailbox/qcom-apcs-ipc-mailbox.c b/drivers/mailbox/qcom-apcs-ipc-mailbox.c
 index d3a8f6b4a..df99cbd73 100644

@@ -21,7 +21,7 @@
 #include "wcd-usbss-reg-masks.h"
 #include "wcd-usbss-reg-shifts.h"
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
-#include <soc/oplus/system/oplus_mm_kevent_fb.h>
+#include <soc/vendor/system/vendor_mm_kevent_fb.h>
 #endif /*CONFIG_OPLUS_FEATURE_MM_FEEDBACK*/
 
 //#ifdef OPLUS_ARCH_EXTENDS
@@ -128,7 +128,7 @@ static struct kobj_attribute wcd_usbss_standby_enable_attribute =
 
 //#ifdef OPLUS_ARCH_EXTENDS
 #define COMMAND_LINE_UART_ENABLE "console=ttyMSM0,115200n8"
-#define COMMAND_LINE_FTM_MODE "oplus_ftm_mode=factory2"
+#define COMMAND_LINE_FTM_MODE "vendor_ftm_mode=factory2"
 
 static bool wcd_usbss_is_standby_support(void)
 {

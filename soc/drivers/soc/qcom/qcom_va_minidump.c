@@ -22,7 +22,7 @@
 #include <soc/qcom/minidump.h>
 #include "elf.h"
 /* 6.18 has no nth_page(): the memmap is contiguous */
-#define __k618_nth_page(page, n) ((page) + (n))
+#define __k73_nth_page(page, n) ((page) + (n))
 
 struct va_md_tree_node {
 	struct va_md_entry entry;
@@ -799,7 +799,7 @@ static int qcom_va_md_driver_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	for (i = 0; i < count; i++)
-		pages[i] = __k618_nth_page(page, i);
+		pages[i] = __k73_nth_page(page, i);
 
 	vaddr = vmap(pages, count, VM_DMA_COHERENT, pgprot_dmacoherent(PAGE_KERNEL));
 	kfree(pages);

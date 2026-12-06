@@ -28,7 +28,7 @@
 #define Q6V5_PANIC_DELAY_MS	200
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
-#include <soc/oplus/system/oplus_mm_kevent_fb.h>
+#include <soc/vendor/system/vendor_mm_kevent_fb.h>
 #define REMOTEPROC_ADSP "remoteproc-adsp"
 #endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
 

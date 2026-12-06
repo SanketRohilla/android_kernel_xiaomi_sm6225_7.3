@@ -32,7 +32,7 @@
 #include <linux/vmalloc.h>
 #include "qcom-dma-iommu-generic.h"
 /* 6.18 has no nth_page(): the memmap is contiguous */
-#define __k618_nth_page(page, n) ((page) + (n))
+#define __k73_nth_page(page, n) ((page) + (n))
 
 static bool probe_finished;
 static struct device *qcom_dma_iommu_dev;
@@ -253,7 +253,7 @@ void *qcom_dma_common_contiguous_remap(struct page *page, size_t size,
 	if (!pages)
 		return NULL;
 	for (i = 0; i < count; i++)
-		pages[i] = __k618_nth_page(page, i);
+		pages[i] = __k73_nth_page(page, i);
 	vaddr = vmap(pages, count, VM_DMA_COHERENT, prot);
 	kfree(pages);
 

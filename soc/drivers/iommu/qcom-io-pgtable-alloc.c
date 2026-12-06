@@ -12,14 +12,14 @@
 #include <soc/qcom/secure_buffer.h>
 #include "drivers/iommu/iommu-pages.h"
 /* 6.18's iommu-pages: zeroed memory by its address, the size in bytes */
-static struct page *__k618_iommu_alloc_page(gfp_t gfp)
+static struct page *__k73_iommu_alloc_page(gfp_t gfp)
 {
 	void *virt = iommu_alloc_pages_sz(gfp, PAGE_SIZE);
 
 	return virt ? virt_to_page(virt) : NULL;
 }
 
-static void __k618_iommu_free_page(struct page *page)
+static void __k73_iommu_free_page(struct page *page)
 {
 	if (page)
 		iommu_free_pages(page_address(page));
@@ -136,7 +136,7 @@ static void io_pgtable_pool_release(struct kref *ref)
 	page = __alloc_page_from_pool(&pool->page_pool);
 	while (page) {
 		if (!secure_vmid || !io_pgtable_hyp_unassign_page(pool->vmid, page))
-			__k618_iommu_free_page(page);
+			__k73_iommu_free_page(page);
 
 		page = __alloc_page_from_pool(&pool->page_pool);
 	}
@@ -232,7 +232,7 @@ struct page *qcom_io_pgtable_alloc_page(u32 vmid, gfp_t gfp)
 	if (page)
 		return page;
 
-	page = __k618_iommu_alloc_page(gfp);
+	page = __k73_iommu_alloc_page(gfp);
 	if (!page)
 		return NULL;
 	/* The page may be inaccessible if this is true, so leak it. */
@@ -312,7 +312,7 @@ static unsigned long io_pgtable_alloc_scan_objects(struct shrinker *shrinker,
 		list_del(&page->lru);
 
 		if (!is_secure_vmid(vmid) || !io_pgtable_hyp_unassign_page(vmid, page))
-			__k618_iommu_free_page(page);
+			__k73_iommu_free_page(page);
 		else
 			count--;
 	}

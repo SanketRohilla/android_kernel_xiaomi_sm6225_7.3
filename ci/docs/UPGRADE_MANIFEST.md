@@ -1,10 +1,10 @@
 # `7.3.8-tapas` ACK Upgrade & Maintenance Manifest (`7.4` / `7.5`+)
 
-This document records every in-tree commit (`k73/ws/common`) and every out-of-tree fix across `soc`, `oplus-modules`, `tapas-extra`, `adsprpc-515`, and `stm_nfc_i2c` (`topaz` NFC) so future AOSP ACK (`7.4`/`7.5`+) rebases or merges preserve 100% of `tapas` / `topaz` functionality.
+This document records every in-tree commit (`common/`) and every out-of-tree fix across `soc`, `qcom-modules`, `tapas-extra`, `adsprpc-515`, and `stm_nfc_i2c` (`topaz` NFC) so future AOSP ACK (`7.4`/`7.5`+) rebases or merges preserve 100% of `tapas` / `topaz` functionality.
 
 ---
 
-## 1. In-Tree Custom Commits (`k73/ws/common`, branch `tapas-7.3.8`)
+## 1. In-Tree Custom Commits (`common/`, branch `tapas-7.3.8`)
 
 Exported cleanly as numbered `git format-patch` patches in `docs/ack_rebase_patches/`:
 
@@ -26,7 +26,7 @@ Exported cleanly as numbered `git format-patch` patches in `docs/ack_rebase_patc
 
 ## 2. Out-of-Tree (OOT) Module Fixes Inventory
 
-### A. `k73/soc` (140 modules)
+### A. `soc/` (140 modules)
 - **Clock / Syscore / IRQ / Thermal / KABI (`Linux 7.3` port):**
   - `drivers/clk/qcom/*` (`common.h`, `common.c`, `clk-dummy.c`, `clk-smd-rpm.c`, `clk-rpmh.c`, `clk-spmi-pmic-div.c`, `virtio_clk.c`, `clk-regmap-divider.c`, `clk-alpha-pll.c`): removed `.round_rate`, `CLK_DONT_HOLD_STATE`, `clk_sync_state`.
   - `drivers/pinctrl/qcom/pinctrl-msm.c`, `drivers/soc/qcom/qcom_cpu_vendor_hooks.c`: `register_syscore` + `struct syscore`.
@@ -35,7 +35,7 @@ Exported cleanly as numbered `git format-patch` patches in `docs/ack_rebase_patc
   - `drivers/rpmsg/{qcom_glink_native.c,qcom_smd.c}`, `drivers/usb/typec/tcpc/tcpci_timer.c`, `drivers/usb/typec/ucsi/ucsi_qti_glink.c`, `drivers/uio/msm_sharedmem/msm_sharedmem.c`, `drivers/dma-buf/heaps/qcom_{sg_ops,system_heap}.c`.
   - `drivers/power/supply/{nopmi_chg.c,sm5602_fg.c,bq2589x_charger.c}` + `pd_policy_manager`/`rt_pd_manager`: `strscpy`, `MODULE_IMPORT_NS("IIO_CONSUMER")`, dropped spurious `IRQF_ONESHOT` on hard-IRQ, demoted repetitive `pr_info` spam to `pr_debug`.
 - **IOMMU / Memory / Warnings:**
-  - `drivers/iommu/arm/arm-smmu/arm-smmu.c`: 3-arg `attach_dev`, `dev_can_match`, `k618_of_cells()` parent-walking helper for `/soc/qcom,cam_smmu` (`0` `of/base.c` `WARN_ONCE`).
+  - `drivers/iommu/arm/arm-smmu/arm-smmu.c`: 3-arg `attach_dev`, `dev_can_match`, `k73_of_cells()` parent-walking helper for `/soc/qcom,cam_smmu` (`0` `of/base.c` `WARN_ONCE`).
   - `drivers/iommu/{dma-mapping-fast.c,io-pgtable-fast.c}`: fixed `__fast_smmu_alloc_iova()` `bit >= num_4k_pages` off-by-one and `av8l_fast_iova_valid()` bounds guard.
   - `drivers/soc/qcom/{minidump_memory.c,minidump_log.c,debug_symbol.c}`: RCU-safe `dma_fence_driver_name()`/`dma_fence_timeline_name()`.
   - `drivers/soc/qcom/smp2p.c`: demoted `sleepstate_see` `dev_err` to `SMP2P_INFO`.
@@ -45,20 +45,20 @@ Exported cleanly as numbered `git format-patch` patches in `docs/ack_rebase_patc
   - `drivers/usb/dwc3/dwc3-msm-core.c`: guard `uirq && uirq->irq` in `configure_usb_wakeup_interrupt()` + `FIELD_GET(HCS_MAX_PORTS, reg)`.
   - `drivers/soc/qcom/sps/sps_bam.c`: log pre-enabled crypto pipe sharing at `SPS_INFO` instead of erroring.
 
-### B. `k73/src/oplus-modules` (13 techpacks, 55 `.ko`s)
+### B. `qcom-modules/` (13 techpacks, 55 `.ko`s)
 - **`touch-drivers` (`ft3418_i2c` -> `focaltech_fts_i2c.ko`, plus `nt36xxx`, `goodix`, `synaptics`):**
   - Converted `.remove` -> `void`, single-arg `i2c_driver.probe`, `const struct bin_attribute *`.
   - DT2W (`ft3418_i2c`): wired `CONFIG_QCOM_PANEL_EVENT_NOTIFIER_MODULE=1` (`tp-autoconf.h`), `fts_drm_check_dt()`, `fts_ts_panel_notifier_callback()`, `bool irq_wake_enabled`, `xiaomi_touch` `Touch_Doubletap_Mode`, `/proc/tp_gesture` (`proc_ops`, `0666`), and `fts_gesture_vcc_release()` (`bool gesture_vcc_enabled`) balancing `vcc_i2c` regulator across `fts_ts_suspend()` / `fts_ts_resume()` / `fts_power_source_exit()`.
 - **`display-drivers` (`msm_drm.ko`):**
   - Migrated `drm_bridge` (`dsi_drm.c`, `dp_drm.c`, `dp_mst_drm.c`, `msm_atomic.c`, `sde_encoder.c`) to `devm_drm_bridge_alloc()` + `drm_bridge_add()`/`drm_bridge_remove()` + `drm_bridge_put()` + 3-arg `drm_atomic_private_obj_init()`.
   - RCU-safe `dma_fence` helpers (`sde_fence.c`, `sde_crtc.c`).
-  - **60/90/120 Hz `dispparam` sync (`mi_disp_k618.{h,c}`, `dsi_defs.h`, `dsi_panel.c`, `dsi_display.c`, `sde_connector.c`):** emits `qcom,mdss-dsi-dispparam-fps-{60,90,120}hz-command`, updates `dynamic_fps` & `smart_fps_value`, reports `panel_mode:dsi_video` in `hw_vsync_info`; demoted `sde_kms.c` deepsleep print to `SDE_DEBUG`.
+  - **60/90/120 Hz `dispparam` sync (`mi_disp_k73.{h,c}`, `dsi_defs.h`, `dsi_panel.c`, `dsi_display.c`, `sde_connector.c`):** emits `qcom,mdss-dsi-dispparam-fps-{60,90,120}hz-command`, updates `dynamic_fps` & `smart_fps_value`, reports `panel_mode:dsi_video` in `hw_vsync_info`; demoted `sde_kms.c` deepsleep print to `SDE_DEBUG`.
 - **`graphics-kernel` (`msm_kgsl.ko`):**
-  - 5-arg `mm_get_unmapped_area`, `mk_vma_flags(VMA_NORESERVE_BIT)`, 4-arg `dma_fence_array_create`, RCU-safe `dma_fence->ops` checks (`kgsl_sync.c`, `kgsl_drawobj.c`, `kgsl_timeline.c`, `oplus_sync_file.c`).
+  - 5-arg `mm_get_unmapped_area`, `mk_vma_flags(VMA_NORESERVE_BIT)`, 4-arg `dma_fence_array_create`, RCU-safe `dma_fence->ops` checks (`kgsl_sync.c`, `kgsl_drawobj.c`, `kgsl_timeline.c`, `vendor_sync_file.c`).
 - **`camera-kernel`, `video-driver`, `audio-kernel`, `datarmnet*`, `securemsm-kernel`, `wlan*`:**
   - Strict `-Werror=incompatible-function-pointer-types` parity (`void` `.remove`, `qdf_crypto.c` `aes_enckey`, `msm_vidc` `vb2q_lock`, `aw87xxx` `AW_DEV_LOGI` -> `pr_debug`, `cam_cdm_hw_core.c` NULL payload `CAM_DBG`, `qcacld-3.0` built with `MODNAME=wlan DEVNAME=wlan` -> renamed `qca_cld3_wlan.ko`).
 
-### C. `k73/vendor` (`tapas-extra` 5 `.ko`s + `adsprpc-515` 1 `.ko`)
+### C. `vendor/` (`tapas-extra` 5 `.ko`s + `adsprpc-515` 1 `.ko`)
 - **`tapas-extra`:** `rtc-pm8xxx.ko`, `leds-qpnp-vibrator-ldo-tz.ko`, `goodix_fp.ko`, `fpc1020_platform_tee.ko`, and **`stm_nfc_i2c.ko`** (AOSP `google-modules/nfc/st21nfc.c` adapted cleanly to QCOM SM6225 `topaz` `of:N*T*Cst,st21nfc` + Linux 7.3 `probe(struct i2c_client *)` + `noop_llseek`, keeping Exynos PMU glue removed and `st21nfc_clock_select()` active).
 - **`xiaomi/adsprpc-515` (`frpc-adsprpc.ko`):** built with `-include tp-autoconf.h` so `CONFIG_QCOM_MEM_BUF_DEV_MODULE` is defined and `mem_buf_dma_buf_exclusive_owner` is imported (prevents `-87` `EUSERS` / ADSP SSR loops).
 
