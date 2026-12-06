@@ -1,0 +1,58 @@
+From 972a848ef15fa934b018d9927726d9c0e839f740 Mon Sep 17 00:00:00 2001
+From: SanketRohilla <sahil.rhein22@gmail.com>
+Date: Sun, 6 Dec 2026 12:05:13 +0100
+Subject: [PATCH 07/11] tapas-7.3.8: dedup idreg_feat_maps in
+ arm64/kvm/config.c
+
+---
+ arch/arm64/kvm/config.c | 34 ----------------------------------
+ 1 file changed, 34 deletions(-)
+
+diff --git a/arch/arm64/kvm/config.c b/arch/arm64/kvm/config.c
+index 480bf36b8..91d29fb05 100644
+--- a/arch/arm64/kvm/config.c
++++ b/arch/arm64/kvm/config.c
+@@ -1489,40 +1489,6 @@ void kvm_idregs_enforce_dependencies(struct kvm *kvm)
+ 	} while (again);
+ }
+ 
+-static const struct reg_feat_map_desc *idreg_feat_maps[] = {
+-	&id_aa64mmfr3_el1_desc,
+-};
+-
+-static bool idreg_apply_deps(struct kvm *kvm, const struct reg_feat_map_desc *r)
+-{
+-	struct resx resx = {};
+-	u64 val;
+-
+-	for (int i = 0; i < r->bit_feat_map_sz; i++) {
+-		if ((r->bit_feat_map[i].flags & CALL_FUNC) &&
+-		    !r->bit_feat_map[i].match(kvm))
+-			resx.res0 |= reg_feat_map_bits(&r->bit_feat_map[i]);
+-	}
+-
+-	val = kvm->arch.id_regs[r->idreg_idx];
+-	kvm->arch.id_regs[r->idreg_idx] &= ~resx.res0;
+-	kvm->arch.id_regs[r->idreg_idx] |= resx.res1;
+-
+-	return val != kvm->arch.id_regs[r->idreg_idx];
+-}
+-
+-void kvm_idregs_enforce_dependencies(struct kvm *kvm)
+-{
+-	bool again;
+-
+-	do {
+-		again = false;
+-
+-		for (int i = 0; i < ARRAY_SIZE(idreg_feat_maps); i++)
+-			again |= idreg_apply_deps(kvm, idreg_feat_maps[i]);
+-	} while (again);
+-}
+-
+ static bool idreg_feat_match(struct kvm *kvm, const struct reg_bits_to_feat_map *map)
+ {
+ 	u64 regval = kvm->arch.id_regs[map->regidx];
+-- 
+2.53.0
+

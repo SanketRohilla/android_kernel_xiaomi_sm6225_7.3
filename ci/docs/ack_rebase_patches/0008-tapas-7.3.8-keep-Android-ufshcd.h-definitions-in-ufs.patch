@@ -1,0 +1,91 @@
+From b88eb665edc0c8464de410d51ab06e19eb471c23 Mon Sep 17 00:00:00 2001
+From: SanketRohilla <sahil.rhein22@gmail.com>
+Date: Sun, 6 Dec 2026 12:16:42 +0100
+Subject: [PATCH 08/11] tapas-7.3.8: keep Android ufshcd.h definitions in
+ ufshcd-priv.h
+
+---
+ drivers/ufs/core/ufshcd-priv.h | 32 +-------------------------------
+ 1 file changed, 1 insertion(+), 31 deletions(-)
+
+diff --git a/drivers/ufs/core/ufshcd-priv.h b/drivers/ufs/core/ufshcd-priv.h
+index 99f654b79..c7b848f70 100644
+--- a/drivers/ufs/core/ufshcd-priv.h
++++ b/drivers/ufs/core/ufshcd-priv.h
+@@ -21,13 +21,6 @@ static inline bool ufshcd_keep_autobkops_enabled_except_suspend(
+ 	return hba->caps & UFSHCD_CAP_KEEP_AUTO_BKOPS_ENABLED_EXCEPT_SUSPEND;
+ }
+ 
+-static inline u8 ufshcd_wb_get_query_index(struct ufs_hba *hba)
+-{
+-	if (hba->dev_info.wb_buffer_type == WB_BUF_MODE_LU_DEDICATED)
+-		return hba->dev_info.wb_dedicated_lu;
+-	return 0;
+-}
+-
+ static inline bool ufshcd_is_wb_buf_flush_allowed(struct ufs_hba *hba)
+ {
+ 	return ufshcd_is_wb_allowed(hba) &&
+@@ -49,15 +42,6 @@ int ufshcd_query_descriptor_retry(struct ufs_hba *hba,
+ 				  enum desc_idn idn, u8 index,
+ 				  u8 selector,
+ 				  u8 *desc_buf, int *buf_len);
+-int ufshcd_read_desc_param(struct ufs_hba *hba,
+-			   enum desc_idn desc_id,
+-			   int desc_index,
+-			   u8 param_offset,
+-			   u8 *param_read_buf,
+-			   u8 param_size);
+-int ufshcd_query_attr_retry(struct ufs_hba *hba, enum query_opcode opcode,
+-			    enum attr_idn idn, u8 index, u8 selector,
+-			    u32 *attr_val);
+ int ufshcd_query_attr(struct ufs_hba *hba, enum query_opcode opcode,
+ 		      enum attr_idn idn, u8 index, u8 selector, u32 *attr_val);
+ int ufshcd_query_attr_qword(struct ufs_hba *hba, enum query_opcode opcode,
+@@ -82,6 +66,7 @@ u32 ufshcd_mcq_read_mcqiacr(struct ufs_hba *hba, int i);
+ void ufshcd_mcq_write_mcqiacr(struct ufs_hba *hba, u32 val, int i);
+ int ufshcd_try_to_abort_task(struct ufs_hba *hba, int tag);
+ void ufshcd_release_scsi_cmd(struct ufs_hba *hba, struct scsi_cmnd *cmd);
++bool ufshcd_is_scsi_cmd(struct scsi_cmnd *cmd);
+ int ufshcd_pause_command_processing(struct ufs_hba *hba, u64 timeout_us);
+ void ufshcd_resume_command_processing(struct ufs_hba *hba);
+ int ufshcd_scale_clks(struct ufs_hba *hba, unsigned long freq, bool scale_up);
+@@ -383,11 +368,6 @@ static inline int ufshcd_update_ee_usr_mask(struct ufs_hba *hba,
+ 					&hba->ee_drv_mask, set, clr);
+ }
+ 
+-static inline int ufshcd_rpm_get_sync(struct ufs_hba *hba)
+-{
+-	return pm_runtime_get_sync(&hba->ufs_device_wlun->sdev_gendev);
+-}
+-
+ static inline int ufshcd_rpm_resume_and_get(struct ufs_hba *hba)
+ {
+ 	return pm_runtime_resume_and_get(&hba->ufs_device_wlun->sdev_gendev);
+@@ -398,11 +378,6 @@ static inline int ufshcd_rpm_get_if_active(struct ufs_hba *hba)
+ 	return pm_runtime_get_if_active(&hba->ufs_device_wlun->sdev_gendev);
+ }
+ 
+-static inline int ufshcd_rpm_put_sync(struct ufs_hba *hba)
+-{
+-	return pm_runtime_put_sync(&hba->ufs_device_wlun->sdev_gendev);
+-}
+-
+ static inline void ufshcd_rpm_get_noresume(struct ufs_hba *hba)
+ {
+ 	pm_runtime_get_noresume(&hba->ufs_device_wlun->sdev_gendev);
+@@ -413,11 +388,6 @@ static inline int ufshcd_rpm_resume(struct ufs_hba *hba)
+ 	return pm_runtime_resume(&hba->ufs_device_wlun->sdev_gendev);
+ }
+ 
+-static inline void ufshcd_rpm_put(struct ufs_hba *hba)
+-{
+-	pm_runtime_put(&hba->ufs_device_wlun->sdev_gendev);
+-}
+-
+ /**
+  * ufs_is_valid_unit_desc_lun - checks if the given LUN has a unit descriptor
+  * @dev_info: pointer of instance of struct ufs_dev_info
+-- 
+2.53.0
+

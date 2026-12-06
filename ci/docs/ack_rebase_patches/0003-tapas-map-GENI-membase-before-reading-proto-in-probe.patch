@@ -1,0 +1,63 @@
+From 20f7e257c69a42ad639cc5714870bf806a5833cb Mon Sep 17 00:00:00 2001
+From: SanketRohilla <sahil.rhein22@gmail.com>
+Date: Sat, 5 Dec 2026 23:36:16 +0100
+Subject: [PATCH 3/5] tapas: map GENI membase before reading proto in probe
+
+---
+ drivers/tty/serial/qcom_geni_serial.c | 26 +++++++++++++++++++++++---
+ 1 file changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
+index 3f57ed2ee..3f1518b10 100644
+--- a/drivers/tty/serial/qcom_geni_serial.c
++++ b/drivers/tty/serial/qcom_geni_serial.c
+@@ -218,9 +218,18 @@ static int qcom_geni_serial_request_port(struct uart_port *uport)
+ 	struct platform_device *pdev = to_platform_device(uport->dev);
+ 	struct qcom_geni_serial_port *port = to_dev_port(uport);
+ 
++	if (uport->membase) {
++		port->se.base = uport->membase;
++		return 0;
++	}
++
+ 	uport->membase = devm_platform_ioremap_resource(pdev, 0);
+-	if (IS_ERR(uport->membase))
+-		return PTR_ERR(uport->membase);
++	if (IS_ERR(uport->membase)) {
++		int ret = PTR_ERR(uport->membase);
++
++		uport->membase = NULL;
++		return ret;
++	}
+ 	port->se.base = uport->membase;
+ 	return 0;
+ }
+@@ -2016,13 +2025,24 @@ static int qcom_geni_serial_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	if (data->console) {
+-		u32 proto = geni_se_read_proto(&port->se);
++		u32 proto;
++
++		ret = qcom_geni_serial_request_port(uport);
++		if (ret) {
++			pm_runtime_put_sync(uport->dev);
++			uport->private_data = NULL;
++			uport->dev = NULL;
++			goto error;
++		}
+ 
++		proto = geni_se_read_proto(&port->se);
+ 		if (proto != GENI_SE_UART && proto != GENI_SE_INVALID_PROTO) {
+ 			dev_info(uport->dev,
+ 				 "Skipping non-UART GENI console port (proto=%d)\n",
+ 				 proto);
+ 			pm_runtime_put_sync(uport->dev);
++			uport->membase = NULL;
++			port->se.base = NULL;
+ 			uport->private_data = NULL;
+ 			uport->dev = NULL;
+ 			ret = -ENODEV;
+-- 
+2.53.0
+

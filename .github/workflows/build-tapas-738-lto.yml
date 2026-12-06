@@ -1,0 +1,124 @@
+name: Build 7.3.8 tapas/topaz Kernel (Full Clang LTO)
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Kernel root variant to build (both runs BakaSU + NoKSU in parallel)"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - bakasu
+          - noksu
+      lto_mode:
+        description: "Clang LTO mode (full = CONFIG_LTO_CLANG_FULL, thin = CONFIG_LTO_CLANG_THIN)"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full
+          - thin
+      localversion:
+        description: "Kernel LOCALVERSION suffix (keep clean without -ksu for stealth)"
+        required: true
+        default: "-tapas-v1.0"
+        type: string
+
+jobs:
+  prepare-matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      variants: ${{ steps.set-matrix.outputs.variants }}
+    steps:
+      - name: Select build variant matrix
+        id: set-matrix
+        run: |
+          if [ "${{ inputs.variant }}" = "both" ]; then
+            echo 'variants=["bakasu","noksu"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'variants=["${{ inputs.variant }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: prepare-matrix
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJson(needs.prepare-matrix.outputs.variants) }}
+
+    steps:
+      - name: Free runner disk space (~30 GB) & add 24 GB swap for Full LTO + pahole BTF
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift || true
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo sysctl -w vm.swappiness=80
+          free -h
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libelf-dev libssl-dev cpio lz4 zstd \
+            erofs-utils python3 git zip unzip curl rsync kmod ca-certificates xz-utils
+
+      - name: Checkout SanketRohilla/android_kernel_xiaomi_sm6225_7.3
+        uses: actions/checkout@v4
+        with:
+          path: ws
+
+      - name: Fetch AOSP Clang r584948c, GNU Make 4.3, and kernel-build-tools (pahole v1.27 / mkfs.erofs 1.8.3)
+        run: |
+          mkdir -p prebuilts
+          cd prebuilts
+
+          # 1. AOSP Clang r584948c (Clang 22.0.1 + LLD 22.0.1) via sparse checkout
+          git init clang-repo
+          git -C clang-repo remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+          git -C clang-repo config core.sparseCheckout true
+          echo "clang-r584948c/" > clang-repo/.git/info/sparse-checkout
+          git -C clang-repo fetch --depth=1 origin main
+          git -C clang-repo checkout FETCH_HEAD
+
+          # 2. AOSP kernel-build-tools (pahole v1.27, mkfs.erofs 1.8.3, fsck.erofs)
+          git clone --depth=1 https://android.googlesource.com/kernel/prebuilts/build-tools kbt
+
+          # 3. Verify GNU Make 4.3 (ubuntu-24.04 ships 4.3; build fallback if needed)
+          mkdir -p make43/bin
+          if make --version | head -n1 | grep -q "GNU Make 4.3"; then
+            ln -sf "$(command -v make)" make43/bin/make
+          else
+            curl -sSL https://ftp.gnu.org/gnu/make/make-4.3.tar.gz | tar -xz
+            (cd make-4.3 && ./configure --prefix="$PWD/../make43" && make -j"$(nproc)" && make install)
+          fi
+
+      - name: Build Full LTO (-O2) Kernel, OOT Modules & Universal AnyKernel3 Zip (${{ matrix.variant }})
+        env:
+          VARIANT: ${{ matrix.variant }}
+          LTO_MODE: ${{ inputs.lto_mode }}
+          LOCALVERSION: ${{ inputs.localversion }}
+        run: |
+          chmod +x ws/ci/scripts/build_all_ci.sh
+          WS_ROOT="$PWD/ws" \
+          CI_ROOT="$PWD/ws/ci" \
+          CLANG_BIN="$PWD/prebuilts/clang-repo/clang-r584948c/bin" \
+          KBUILD_TOOLS_BIN="$PWD/prebuilts/kbt/linux_musl-x86/bin" \
+          MAKE43_BIN="$PWD/prebuilts/make43/bin" \
+          ws/ci/scripts/build_all_ci.sh
+
+      - name: Upload AnyKernel3 artifact & SHA256SUMS (Artifacts Only — No Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapas-topaz-7.3.8-${{ matrix.variant }}-${{ inputs.lto_mode }}lto
+          path: |
+            ws/out-release/*.zip
+            ws/out-release/SHA256SUMS
+          retention-days: 30
