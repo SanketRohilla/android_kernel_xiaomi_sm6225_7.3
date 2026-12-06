@@ -68,11 +68,11 @@ WRAP_BIN="/tmp/ci_wrap_bin"
 mkdir -p "$WRAP_BIN"
 cat > "$WRAP_BIN/ld.lld" <<EOF
 #!/usr/bin/env bash
-exec "$REAL_LD_LLD" --threads=2 "\$@"
+exec "$REAL_LD_LLD" --threads="\${LLD_THREADS:-2}" "\$@"
 EOF
 chmod +x "$WRAP_BIN/ld.lld"
 export PATH="$WRAP_BIN:$PATH"
-echo "Wrapped ld.lld: $(command -v ld.lld) -> $REAL_LD_LLD (--threads=2)"
+echo "Wrapped ld.lld: $(command -v ld.lld) -> $REAL_LD_LLD (--threads=\${LLD_THREADS:-2})"
 ld.lld --version | head -n 1
 pahole --version
 
@@ -233,11 +233,13 @@ for entry in "${REPOS[@]}"; do
   incs=${incs//%D/$D}; incs=${incs//%P/$P}
   EI=""; for i in $incs; do EI="$EI -I$i"; done
   TP_JOBS="$BUILD_JOBS"
-  if [ "$name" = "wlan" ] && [ "$TP_JOBS" -gt 2 ]; then
-    TP_JOBS=2
+  TP_LLD_THREADS=2
+  if [ "$name" = "wlan" ]; then
+    TP_JOBS=1
+    TP_LLD_THREADS=1
   fi
-  print_stats "Phase 4:$name start (j=$TP_JOBS)"
-  if ! run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$TP_JOBS" modules \
+  print_stats "Phase 4:$name start (j=$TP_JOBS, lld_threads=$TP_LLD_THREADS)"
+  if ! LLD_THREADS="$TP_LLD_THREADS" run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$TP_JOBS" modules \
     KERNEL_SRC="$COMMON" KERNEL_ROOT="$COMMON" \
     KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
     CONFIG_ARCH_KHAJE=y KBUILD_EXTRA_SYMBOLS="$SYMS" \
