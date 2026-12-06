@@ -46,8 +46,8 @@
 
 #ifdef OPLUS_FEATURE_RINGTONE_HAPTIC
 /* Add for control VMAX */
-#define VENDOR_SWR_HAP_VMAX		200
-#endif /* VENDOR_FEATURE_RINGTONE_HAPTIC */
+#define OPLUS_SWR_HAP_VMAX		200
+#endif /* OPLUS_FEATURE_RINGTONE_HAPTIC */
 
 enum pmic_type {
 	PM8350B = 1,
@@ -422,21 +422,21 @@ static int haptics_vmax_put(struct snd_kcontrol *kcontrol,
 	if (swr_hap->vmax > OPLUS_SWR_HAP_VMAX) {
 		swr_hap->vmax = OPLUS_SWR_HAP_VMAX;
 	}
-#endif /* VENDOR_FEATURE_RINGTONE_HAPTIC */
+#endif /* OPLUS_FEATURE_RINGTONE_HAPTIC */
 	pr_debug("%s: vmax %u\n", __func__, swr_hap->vmax);
 
 	return 0;
 }
 
 static const struct snd_kcontrol_new haptics_snd_controls[] = {
-#ifndef VENDOR_FEATURE_RINGTONE_HAPTIC
+#ifndef OPLUS_FEATURE_RINGTONE_HAPTIC
 /* Modify for change VMAX */
 	SOC_SINGLE_EXT("Haptics Amplitude Step", SND_SOC_NOPM, 0, 100, 0,
 		haptics_vmax_get, haptics_vmax_put),
 #else /* OPLUS_FEATURE_RINGTONE_HAPTIC */
 	SOC_SINGLE_EXT("Haptics Amplitude Step", SND_SOC_NOPM, 0, OPLUS_SWR_HAP_VMAX, 0,
 		haptics_vmax_get, haptics_vmax_put),
-#endif /* VENDOR_FEATURE_RINGTONE_HAPTIC */
+#endif /* OPLUS_FEATURE_RINGTONE_HAPTIC */
 };
 
 static const struct snd_soc_dapm_widget haptics_comp_dapm_widgets[] = {

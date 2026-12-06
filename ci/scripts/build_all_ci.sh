@@ -28,6 +28,16 @@ VARIANT="${VARIANT:-bakasu}"
 LTO_MODE="${LTO_MODE:-full}"
 LOCALVERSION="${LOCALVERSION:--tapas-v1.0}"
 JOBS="${JOBS:-$(nproc)}"
+# Leave 1 CPU core & runner CPU/IO priority for GitHub Runner.Worker during Full LTO & swap
+BUILD_JOBS="${BUILD_JOBS:-$(( JOBS > 2 ? JOBS - 1 : JOBS ))}"
+
+run_nice() {
+  if command -v ionice >/dev/null 2>&1; then
+    nice -n 10 ionice -c 2 -n 7 "$@"
+  else
+    nice -n 10 "$@"
+  fi
+}
 
 # Auto-detect fetched prebuilts when invoked standalone if env vars are unset
 for _base in "$WS_ROOT/.." "$PWD"; do
@@ -135,10 +145,10 @@ esac
 make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= olddefconfig
 
 echo "=== Phase 2: Build GKI Image & in-tree modules ($VAR_LABEL / $LTO_SUFFIX) ==="
-make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j"$JOBS" \
+run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j"$BUILD_JOBS" \
   all || true
-make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j1 \
   Image modules
 
@@ -148,20 +158,20 @@ EXPECTED_KREL="7.3.8${LOCALVERSION}"
 [ "$KREL" = "$EXPECTED_KREL" ] || { echo "MISMATCH: $KREL != $EXPECTED_KREL"; exit 1; }
 
 echo "=== Phase 3: Build soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
-make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$SOC" \
+run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$SOC" \
   KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   NOSTDINC_FLAGS="-nostdinc -I$SOC/include -I$SOC/include/uapi -I$SOC/arch/arm64/include" \
   KCFLAGS="-Wno-error -Werror=incompatible-function-pointer-types -include $SOC/gen/autoconf_vendor.h -I$COMMON -Wno-missing-prototypes -Wno-missing-declarations" \
   modules 2>&1 | tee "$LOGDIR/soc.log"
 find "$SOC" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 
-make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$VENDOR/tapas-extra" \
+run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/tapas-extra" \
   SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types" modules 2>&1 | tee "$LOGDIR/tapas_extra.log"
 find "$VENDOR/tapas-extra" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 
-make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS" M="$VENDOR/xiaomi/adsprpc-515" \
+run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/xiaomi/adsprpc-515" \
   SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types -include $ASSETS/tp-autoconf.h" modules 2>&1 | tee "$LOGDIR/adsprpc.log"
@@ -199,12 +209,16 @@ for entry in "${REPOS[@]}"; do
   vars=${vars//%D/$D}; vars=${vars//%P/$P}
   incs=${incs//%D/$D}; incs=${incs//%P/$P}
   EI=""; for i in $incs; do EI="$EI -I$i"; done
-  make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$JOBS" modules \
+  if ! run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$BUILD_JOBS" modules \
     KERNEL_SRC="$COMMON" KERNEL_ROOT="$COMMON" \
     KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
     CONFIG_ARCH_KHAJE=y KBUILD_EXTRA_SYMBOLS="$SYMS" \
     NOSTDINC_FLAGS="-nostdinc -I$SOC/include -I$SOC/include/uapi$EI" \
-    KCFLAGS="-Wno-error -include $TPCONF $TP_UFLAGS $defs" $vars > "$LOGDIR/$name.log" 2>&1
+    KCFLAGS="-Wno-error -include $TPCONF $TP_UFLAGS $defs" $vars > "$LOGDIR/$name.log" 2>&1; then
+    echo "ERROR: techpack '$name' build failed; tail of $LOGDIR/$name.log:" >&2
+    tail -n 120 "$LOGDIR/$name.log" >&2 || true
+    exit 1
+  fi
   [ -f "$D/Module.symvers" ] && cp "$D/Module.symvers" "$LOGDIR/$name.symvers" && addsym "$LOGDIR/$name.symvers"
   find "$D" -name '*.ko' -exec cp -f {} "$TPMODS/" \;
   if [ "$name" = "wlan" ] && [ -f "$TPMODS/wlan.ko" ]; then

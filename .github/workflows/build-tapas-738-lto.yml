@@ -60,7 +60,7 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
-          sudo sysctl -w vm.swappiness=80
+          sudo sysctl -w vm.swappiness=60
           free -h
           df -h
 

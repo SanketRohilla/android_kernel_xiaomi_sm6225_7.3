@@ -1175,7 +1175,7 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 		card = &snd_soc_card_stub_msm;
 		len_1 = ARRAY_SIZE(msm_stub_be_dai_links);
 
-		memcpy(msm_stub_dai_links + len_1,
+		memcpy(msm_stub_dai_links,
 		       msm_stub_be_dai_links,
 		       sizeof(msm_stub_be_dai_links));
 
