@@ -1739,8 +1739,11 @@ send_diag_netlink_data(const uint8_t *buffer, uint32_t len, uint32_t cmd)
 	tAniNlHdr *wnl;
 	int radio;
 
-	if (WARN_ON(len > ATH6KL_FWLOG_PAYLOAD_SIZE))
-		return -ENODEV;
+	if (unlikely(len > ATH6KL_FWLOG_PAYLOAD_SIZE)) {
+		diag_err_rl("diag payload len %u exceeds max %zu, dropping",
+			    len, (size_t)ATH6KL_FWLOG_PAYLOAD_SIZE);
+		return -EMSGSIZE;
+	}
 
 	if (nl_srv_is_initialized() != 0)
 		return -EIO;
@@ -1805,8 +1808,12 @@ dbglog_process_netlink_data(wmi_unified_t wmi_handle, const uint8_t *buffer,
 	tAniNlHdr *wnl;
 	int radio;
 
-	if (WARN_ON(len > ATH6KL_FWLOG_PAYLOAD_SIZE))
-		return -ENODEV;
+	if (unlikely(len > ATH6KL_FWLOG_PAYLOAD_SIZE)) {
+		AR_DEBUG_PRINTF(ATH_DEBUG_ERR,
+				("dbglog payload len %u exceeds max %zu\n",
+				 len, (size_t)ATH6KL_FWLOG_PAYLOAD_SIZE));
+		return -EMSGSIZE;
+	}
 
 	if (nl_srv_is_initialized() != 0)
 		return -EIO;
