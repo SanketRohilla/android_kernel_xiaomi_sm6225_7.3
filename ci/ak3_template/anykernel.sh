@@ -37,6 +37,9 @@ PATCH_VBMETA_FLAG=auto;
 ### Pre-flight safety checks BEFORE touching any partition
 ui_print "- Running pre-flight checks (slot $SLOT)..."
 [ "$SLOT" ] || abort "Unable to detect active slot! Aborting..."
+if [ ! -f "$AKHOME/Image" ] && [ -f "$AKHOME/boot-files/Image" ]; then
+  mv -f "$AKHOME/boot-files/Image" "$AKHOME/Image"
+fi
 [ -f "$AKHOME/Image" ] || abort "Missing kernel Image in AnyKernel3 package!"
 [ -f "$AKHOME/stage1_modules.tar.gz" ] || abort "Missing stage1_modules.tar.gz!"
 VDLKM_IMG="$AKHOME/vdlkm_tapas.img"
@@ -58,18 +61,53 @@ for cand in "/dev/block/by-name/vendor_boot$SLOT" "/dev/block/bootdevice/by-name
 done
 [ -n "$VB_DEV" ] || abort "Cannot find vendor_boot$SLOT block device!"
 
+SUPER_DEV=""
+for cand in /dev/block/by-name/super /dev/block/bootdevice/by-name/super; do
+  if [ -e "$cand" ]; then
+    SUPER_DEV="$cand"
+    break
+  fi
+done
+SUPER_REAL=""
+[ -n "$SUPER_DEV" ] && SUPER_REAL=$(readlink -f "$SUPER_DEV" 2>/dev/null || echo "$SUPER_DEV")
+
+LPTOOLS=$(command -v lptools 2>/dev/null || echo "$BIN/lptools_static")
+[ -x "$LPTOOLS" ] || LPTOOLS="$BIN/lptools_static"
+
+umount_vdlkm_mounts() {
+  local d r mp
+  d="$1"
+  r="$2"
+  for mp in /vendor_dlkm /mnt/vendor/vendor_dlkm /vendor/lib/modules $(awk -v dev="$d" -v real="$r" '$1==dev || $1==real {print $2}' /proc/mounts 2>/dev/null); do
+    if mount | grep -q " $mp "; then
+      umount "$mp" 2>/dev/null || umount -l "$mp" 2>/dev/null || true
+    fi
+  done
+}
+
 # Ensure vendor_dlkm$SLOT mapper exists (map via lptools if needed)
 VDLKM_NAME="vendor_dlkm$SLOT"
 VDLKM_DEV="/dev/block/mapper/$VDLKM_NAME"
-LPTOOLS_PRE=$(command -v lptools 2>/dev/null || echo "$BIN/lptools_static")
-if [ ! -e "$VDLKM_DEV" ] && [ -x "$LPTOOLS_PRE" ]; then
+if [ ! -e "$VDLKM_DEV" ] && [ -x "$LPTOOLS" ]; then
   ui_print "  Mapping $VDLKM_NAME..."
-  "$LPTOOLS_PRE" map "$VDLKM_NAME" >/dev/null 2>&1 || true
+  "$LPTOOLS" map "$VDLKM_NAME" >/dev/null 2>&1 || true
 fi
 [ -e "$VDLKM_DEV" ] || abort "Cannot find $VDLKM_DEV!"
+VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
 
 VDLKM_IMG_BYTES=$(wc -c < "$VDLKM_IMG")
 VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
+if [ "$VDLKM_PART_BYTES" -lt "$VDLKM_IMG_BYTES" ] && [ -x "$LPTOOLS" ]; then
+  ui_print "  Resizing $VDLKM_NAME ($VDLKM_PART_BYTES B -> $VDLKM_IMG_BYTES B)..."
+  umount_vdlkm_mounts "$VDLKM_DEV" "$VDLKM_REAL"
+  [ -n "$SUPER_DEV" ] && blockdev --setrw "$SUPER_DEV" 2>/dev/null || true
+  [ -n "$SUPER_REAL" ] && blockdev --setrw "$SUPER_REAL" 2>/dev/null || true
+  "$LPTOOLS" unmap "$VDLKM_NAME" >/dev/null 2>&1 || true
+  "$LPTOOLS" resize "$VDLKM_NAME" "$VDLKM_IMG_BYTES" >/dev/null 2>&1 || true
+  "$LPTOOLS" map "$VDLKM_NAME" >/dev/null 2>&1 || true
+  VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
+  VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
+fi
 ui_print "  $VDLKM_NAME size: $VDLKM_PART_BYTES bytes (image: $VDLKM_IMG_BYTES bytes)"
 if [ "$VDLKM_PART_BYTES" -lt "$VDLKM_IMG_BYTES" ]; then
   abort "$VDLKM_NAME partition ($VDLKM_PART_BYTES B) is smaller than vdlkm_tapas.img ($VDLKM_IMG_BYTES B)!"
@@ -79,6 +117,7 @@ fi
 ui_print "- Step A: Flashing kernel Image to boot$SLOT..."
 split_boot;
 flash_boot;
+rm -f "$AKHOME/Image";
 
 ### Step B: Swap Stage 1 lib/modules/* in-place inside vendor_boot$SLOT
 vendor_boot_attributes() {
@@ -110,17 +149,13 @@ write_boot;
 
 ### Step C: Flash unpadded vdlkm_tapas.img to vendor_dlkm$SLOT + SHA256 verification
 ui_print "- Step C: Flashing vdlkm_tapas.img to $VDLKM_NAME..."
-for mp in /vendor_dlkm /mnt/vendor/vendor_dlkm; do
-  if mount | grep -q " $mp "; then
-    umount "$mp" 2>/dev/null || umount -l "$mp" 2>/dev/null || true
-  fi
-done
+VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
+umount_vdlkm_mounts "$VDLKM_DEV" "$VDLKM_REAL"
 
 EXP_SHA=$(sha256sum "$VDLKM_IMG" | awk '{print $1}')
 DIRECT_OK=0
 
 # Try direct dm-mapper write after setting RW on both symlink and underlying dm node
-VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
 blockdev --setrw "$VDLKM_DEV" 2>/dev/null || true
 blockdev --setrw "$VDLKM_REAL" 2>/dev/null || true
 if dd if="$VDLKM_IMG" of="$VDLKM_DEV" bs=4096 conv=fsync 2>/tmp/ak3_vdlkm_dd.log; then
@@ -135,17 +170,10 @@ fi
 # Fallback: OrangeFox/super extent write for readonly dm-linear vendor_dlkm
 if [ "$DIRECT_OK" != "1" ]; then
   ui_print "  Mapper is readonly; writing $VDLKM_NAME extents directly to super..."
-  SUPER_DEV=""
-  for cand in /dev/block/by-name/super /dev/block/bootdevice/by-name/super; do
-    if [ -e "$cand" ]; then
-      SUPER_DEV="$cand"
-      break
-    fi
-  done
   [ -n "$SUPER_DEV" ] || abort "Cannot find super block device!"
-  LPTOOLS=$(command -v lptools 2>/dev/null || echo "$BIN/lptools_static")
-  [ -x "$LPTOOLS" ] || LPTOOLS="$BIN/lptools_static"
   [ -x "$LPTOOLS" ] || abort "lptools_static not found for readonly $VDLKM_NAME!"
+  blockdev --setrw "$SUPER_DEV" 2>/dev/null || true
+  [ -n "$SUPER_REAL" ] && blockdev --setrw "$SUPER_REAL" 2>/dev/null || true
 
   # Parse Android LibLP metadata directly from super (no lpdump/lpdumpd needed)
   LP_BIN=/tmp/ak3_lpmeta.bin
@@ -219,7 +247,10 @@ if [ "$DIRECT_OK" != "1" ]; then
     WRITE_4K=$EXT_4K
     [ "$NEED_4K" -lt "$WRITE_4K" ] && WRITE_4K=$NEED_4K
     ui_print "  dd 4K skip=$IMG_BLK_OFF seek=$SEEK_4K count=$WRITE_4K -> super"
-    dd if="$VDLKM_IMG" of="$SUPER_DEV" bs=4096 skip="$IMG_BLK_OFF" seek="$SEEK_4K" count="$WRITE_4K" conv=fsync || abort "dd to super failed (if in root shell/app, Baseband-Guard blocks raw super writes — flash via Recovery GUI or adb sideload)!"
+    dd if="$VDLKM_IMG" of="$SUPER_DEV" bs=4096 skip="$IMG_BLK_OFF" seek="$SEEK_4K" count="$WRITE_4K" conv=fsync 2>/tmp/ak3_super_dd.log || {
+      DD_ERR=$(cat /tmp/ak3_super_dd.log 2>/dev/null)
+      abort "dd to super failed ($DD_ERR). If run from root shell/app, Baseband-Guard blocks raw super writes — flash via Recovery GUI, adb sideload, or fastbootd (fastboot flash $VDLKM_NAME vdlkm_tapas.img)!"
+    }
     IMG_BLK_OFF=$((IMG_BLK_OFF + WRITE_4K))
     REM_BYTES=$((REM_BYTES - WRITE_4K * 4096))
   done

@@ -295,8 +295,8 @@ python3 "$SCRIPTS/build_vendor_dlkm_ci.py" \
 AK3_WORK="$WS_ROOT/ak3_work"
 rm -rf "$AK3_WORK"
 cp -a "$AK3_TPL" "$AK3_WORK"
-mkdir -p "$AK3_WORK/boot-files"
-cp -f "$OUT/arch/arm64/boot/Image" "$AK3_WORK/boot-files/Image"
+rm -rf "$AK3_WORK/boot-files"
+cp -f "$OUT/arch/arm64/boot/Image" "$AK3_WORK/Image"
 cp -f "$STAGE1_TAR" "$AK3_WORK/stage1_modules.tar.gz"
 cp -f "$VDLKM_IMG" "$AK3_WORK/vdlkm_tapas.img"
 
