@@ -100,6 +100,8 @@ static inline void _update_idle_rq_clock_pelt(struct rq *rq)
  * clock pelt      | 1| 2|    3|    4| 7| 8| 9|   10|   11|14|15|16
  *
  */
+extern unsigned int sched_pelt_lshift;
+
 static inline void update_rq_clock_pelt(struct rq *rq, s64 delta)
 {
 	int ret = 0;
@@ -107,6 +109,8 @@ static inline void update_rq_clock_pelt(struct rq *rq, s64 delta)
 	trace_android_rvh_update_rq_clock_pelt(rq, delta, &ret);
 	if (ret)
 		return;
+
+	delta <<= READ_ONCE(sched_pelt_lshift);
 
 	if (unlikely(is_idle_task(rq->curr))) {
 		_update_idle_rq_clock_pelt(rq);
