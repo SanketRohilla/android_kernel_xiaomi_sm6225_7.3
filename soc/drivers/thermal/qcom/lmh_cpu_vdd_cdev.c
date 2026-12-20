@@ -125,6 +125,7 @@ static int lmh_cpu_vdd_probe(struct platform_device *pdev)
 
 	lmh_cpu_vdd_cdev->cdev = thermal_of_cooling_device_register(
 					dn,
+					0,
 					cdev_name,
 					lmh_cpu_vdd_cdev,
 					&lmh_cpu_vdd_cooling_ops);

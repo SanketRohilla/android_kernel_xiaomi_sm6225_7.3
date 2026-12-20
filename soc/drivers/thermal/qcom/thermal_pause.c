@@ -335,6 +335,7 @@ static void thermal_pause_register_cdev(struct work_struct *work)
 
 	thermal_pause_cdev->cdev = thermal_of_cooling_device_register(
 					thermal_pause_cdev->np,
+					0,
 					thermal_pause_cdev->cdev_name,
 					thermal_pause_cdev,
 					&thermal_pause_cooling_ops);
