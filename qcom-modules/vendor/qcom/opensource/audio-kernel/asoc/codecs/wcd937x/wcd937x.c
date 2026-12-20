@@ -2479,17 +2479,6 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
 	SOC_ENUM_EXT("TX CH3 PWR", wcd937x_tx_ch_pwr_level_enum,
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
-#ifdef CONFIG_SND_SOC_FS16XX
-extern int fsm_add_control(struct snd_soc_component *component);
-extern void fsm_speaker_onn(void);
-extern void fsm_speaker_off(void);
-#endif /* CONFIG_SND_SOC_FS16XX */
-
-#ifdef CONFIG_SND_SOC_SIPA
-extern int sipa_multi_channel_power_on(uint8_t pa_idx);
-extern int sipa_multi_channel_power_off(uint8_t pa_idx);
-#endif /* CONFIG_SND_SOC_SIPA */
-
 #ifdef CONFIG_SND_SOC_AW87XXX
 	SOC_ENUM_EXT("wcd937x_aw87xxx_dev0_mode", wcd937x_aw87xxx_mode,
 		wcd937x_aw87xxx_dev0_mode_get, wcd937x_aw87xxx_dev0_mode_set),
@@ -2753,17 +2742,6 @@ static const struct snd_kcontrol_new tx_adc2_mux =
 static const struct snd_kcontrol_new rx_rdac3_mux =
 	SOC_DAPM_ENUM("RDAC3_MUX Mux", rdac3_enum);
 
-#ifdef CONFIG_SND_SOC_FS16XX
-extern int fsm_add_control(struct snd_soc_component *component);
-extern void fsm_speaker_onn(void);
-extern void fsm_speaker_off(void);
-#endif /* CONFIG_SND_SOC_FS16XX */
-
-#ifdef CONFIG_SND_SOC_SIPA
-extern int sipa_multi_channel_power_on(uint8_t pa_idx);
-extern int sipa_multi_channel_power_off(uint8_t pa_idx);
-#endif /* CONFIG_SND_SOC_SIPA */
-
 #ifdef CONFIG_SND_SOC_AW87XXX
 static int aw87xxx_pa_dev_0_event(struct snd_soc_dapm_widget *w,
 				  struct snd_kcontrol *kcontrol, int event)
@@ -2968,17 +2946,6 @@ static const struct snd_soc_dapm_widget wcd937x_dapm_widgets[] = {
 				wcd937x_codec_enable_micbias_pullup,
 				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
 				SND_SOC_DAPM_POST_PMD),
-#ifdef CONFIG_SND_SOC_FS16XX
-extern int fsm_add_control(struct snd_soc_component *component);
-extern void fsm_speaker_onn(void);
-extern void fsm_speaker_off(void);
-#endif /* CONFIG_SND_SOC_FS16XX */
-
-#ifdef CONFIG_SND_SOC_SIPA
-extern int sipa_multi_channel_power_on(uint8_t pa_idx);
-extern int sipa_multi_channel_power_off(uint8_t pa_idx);
-#endif /* CONFIG_SND_SOC_SIPA */
-
 #ifdef CONFIG_SND_SOC_AW87XXX
 	SND_SOC_DAPM_OUT_DRV_E("AW87XXX_DEV_0", SND_SOC_NOPM, 0, 0, NULL, 0,
 				aw87xxx_pa_dev_0_event, SND_SOC_DAPM_POST_PMU |
@@ -3102,17 +3069,6 @@ static const struct snd_soc_dapm_route wcd937x_audio_map[] = {
 	{"RDAC4", NULL, "RX3"},
 	{"AUX_RDAC", "Switch", "RDAC4"},
 	{"AUX PGA", NULL, "AUX_RDAC"},
-#ifdef CONFIG_SND_SOC_FS16XX
-extern int fsm_add_control(struct snd_soc_component *component);
-extern void fsm_speaker_onn(void);
-extern void fsm_speaker_off(void);
-#endif /* CONFIG_SND_SOC_FS16XX */
-
-#ifdef CONFIG_SND_SOC_SIPA
-extern int sipa_multi_channel_power_on(uint8_t pa_idx);
-extern int sipa_multi_channel_power_off(uint8_t pa_idx);
-#endif /* CONFIG_SND_SOC_SIPA */
-
 #ifdef CONFIG_SND_SOC_AW87XXX
 	/* tapas speaker PA aw87xxx@59 has dev_index = 0 and mixer control dev0_mode */
 	{"AW87XXX_DEV_0", NULL, "AUX PGA"},

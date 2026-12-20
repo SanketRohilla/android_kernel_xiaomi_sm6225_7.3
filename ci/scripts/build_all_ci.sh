@@ -341,7 +341,8 @@ for entry in "${REPOS[@]}"; do
     CONFIG_ARCH_KHAJE=y KBUILD_EXTRA_SYMBOLS="$SYMS" \
     NOSTDINC_FLAGS="$NOSTD_PRE$EI" \
     KCFLAGS="-Wno-error -include $TPCONF $TP_UFLAGS $defs" $vars > "$LOGDIR/$name.log" 2>&1; then
-    echo "ERROR: techpack '$name' build failed; tail of $LOGDIR/$name.log:" >&2
+    echo "ERROR: techpack '$name' build failed; matching error lines + tail of $LOGDIR/$name.log:" >&2
+    grep -nE "error:|ERROR:|fatal error" -A 4 "$LOGDIR/$name.log" | head -n 80 >&2 || true
     tail -n 120 "$LOGDIR/$name.log" >&2 || true
     exit 1
   fi
