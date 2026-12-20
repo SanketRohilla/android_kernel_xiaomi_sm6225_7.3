@@ -2897,6 +2897,7 @@ static void qcedev_exit(void)
 }
 
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_DESCRIPTION("QTI DEV Crypto driver");
 
 module_init(qcedev_init);
