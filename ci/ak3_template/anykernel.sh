@@ -1,9 +1,9 @@
 ### AnyKernel3 Ramdisk Mod Script
-## tapas / topaz (SM6225) — Linux 7.3.8-tapas-ksu-v1.0
+## tapas / topaz (SM6225) — Linux 7.3.10-cronoxremix-v1.0
 
 ### AnyKernel setup
 properties() { '
-kernel.string=7.3.8-tapas-ksu-v1.0 by sanketrohilla
+kernel.string=7.3.10-cronoxremix-v1.0 by sanketrohilla
 do.devicecheck=1
 do.modules=0
 do.systemless=0
@@ -85,29 +85,35 @@ umount_vdlkm_mounts() {
   done
 }
 
-# Ensure vendor_dlkm$SLOT mapper exists (map via lptools if needed)
+# Ensure vendor_dlkm$SLOT mapper exists and reflects current super metadata
 VDLKM_NAME="vendor_dlkm$SLOT"
 VDLKM_DEV="/dev/block/mapper/$VDLKM_NAME"
-if [ ! -e "$VDLKM_DEV" ] && [ -x "$LPTOOLS" ]; then
-  ui_print "  Mapping $VDLKM_NAME..."
+VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
+umount_vdlkm_mounts "$VDLKM_DEV" "$VDLKM_REAL"
+if [ -x "$LPTOOLS" ]; then
+  ui_print "  Refreshing $VDLKM_NAME mapping..."
+  "$LPTOOLS" unmap "$VDLKM_NAME" >/dev/null 2>&1 || true
   "$LPTOOLS" map "$VDLKM_NAME" >/dev/null 2>&1 || true
 fi
-[ -e "$VDLKM_DEV" ] || abort "Cannot find $VDLKM_DEV!"
 VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
 
 VDLKM_IMG_BYTES=$(wc -c < "$VDLKM_IMG")
-VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
+VDLKM_PART_BYTES=0
+[ -e "$VDLKM_DEV" ] && VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
 if [ "$VDLKM_PART_BYTES" -lt "$VDLKM_IMG_BYTES" ] && [ -x "$LPTOOLS" ]; then
   ui_print "  Resizing $VDLKM_NAME ($VDLKM_PART_BYTES B -> $VDLKM_IMG_BYTES B)..."
   umount_vdlkm_mounts "$VDLKM_DEV" "$VDLKM_REAL"
   [ -n "$SUPER_DEV" ] && blockdev --setrw "$SUPER_DEV" 2>/dev/null || true
   [ -n "$SUPER_REAL" ] && blockdev --setrw "$SUPER_REAL" 2>/dev/null || true
   "$LPTOOLS" unmap "$VDLKM_NAME" >/dev/null 2>&1 || true
-  "$LPTOOLS" resize "$VDLKM_NAME" "$VDLKM_IMG_BYTES" >/dev/null 2>&1 || true
+  if ! "$LPTOOLS" resize "$VDLKM_NAME" "$VDLKM_IMG_BYTES" >/dev/null 2>&1; then
+    "$LPTOOLS" create "$VDLKM_NAME" "$VDLKM_IMG_BYTES" >/dev/null 2>&1 || true
+  fi
   "$LPTOOLS" map "$VDLKM_NAME" >/dev/null 2>&1 || true
   VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
-  VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
+  [ -e "$VDLKM_DEV" ] && VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
 fi
+[ -e "$VDLKM_DEV" ] || abort "Cannot find $VDLKM_DEV!"
 ui_print "  $VDLKM_NAME size: $VDLKM_PART_BYTES bytes (image: $VDLKM_IMG_BYTES bytes)"
 if [ "$VDLKM_PART_BYTES" -lt "$VDLKM_IMG_BYTES" ]; then
   abort "$VDLKM_NAME partition ($VDLKM_PART_BYTES B) is smaller than vdlkm_tapas.img ($VDLKM_IMG_BYTES B)!"
@@ -145,7 +151,22 @@ if [ -d "$VENDORRD" ]; then
   done
 fi
 [ "$MOD_SWAPPED" -gt 0 ] || abort "No lib/modules directory found inside vendor_boot$SLOT ramdisk!"
-write_boot;
+if grep -q 'fmt=\[lz4_lg\]' "$SPLITIMG/infotmp" 2>/dev/null; then
+  ui_print "  Converting vendor_boot$SLOT ramdisk compression lz4_lg -> lz4_legacy..."
+  repack_ramdisk;
+  for rd in "$AKHOME"/*-new.cpio; do
+    [ -f "$rd" ] || continue
+    if "$BIN/magiskboot" decompress "$rd" "$rd.raw" 2>/dev/null && [ -s "$rd.raw" ]; then
+      mv -f "$rd.raw" "$rd"
+    fi
+    "$BIN/magiskboot" compress=lz4_legacy "$rd" "$rd.lz4" || abort "Failed lz4_legacy compress on $(basename "$rd")!"
+    mv -f "$rd.lz4" "$rd"
+  done
+  RAMDISK_COMPRESSION=none;
+  flash_boot;
+else
+  write_boot;
+fi
 
 ### Step C: Flash unpadded vdlkm_tapas.img to vendor_dlkm$SLOT + SHA256 verification
 ui_print "- Step C: Flashing vdlkm_tapas.img to $VDLKM_NAME..."
@@ -263,4 +284,36 @@ if [ "$DIRECT_OK" != "1" ]; then
   [ "$GOT_SHA" = "$EXP_SHA" ] || abort "$VDLKM_NAME SHA256 mismatch! expected $EXP_SHA got $GOT_SHA"
 fi
 
-ui_print "- 7.3.8-tapas-ksu-v1.0 Universal AnyKernel3 install complete!"
+### Step D: Ensure vbmeta$SLOT and vbmeta_system$SLOT have AVB verity & verification disabled (flags=0x03)
+for VBM_PART in "vbmeta$SLOT" "vbmeta_system$SLOT"; do
+  VBM_DEV=""
+  for cand in "/dev/block/by-name/$VBM_PART" "/dev/block/bootdevice/by-name/$VBM_PART"; do
+    if [ -e "$cand" ]; then
+      VBM_DEV="$cand"
+      break
+    fi
+  done
+  if [ -n "$VBM_DEV" ]; then
+    VBM_BLK=/tmp/ak3_vbmeta.blk
+    if dd if="$VBM_DEV" of="$VBM_BLK" bs=4096 count=1 2>/dev/null; then
+      VBM_MAGIC=$(dd if="$VBM_BLK" bs=1 count=4 2>/dev/null)
+      VBM_FLAGS=$(od -An -tx1 -j 123 -N 1 "$VBM_BLK" | tr -d ' \n')
+      if [ "$VBM_MAGIC" = "AVB0" ] && [ "$VBM_FLAGS" != "03" ]; then
+        ui_print "- Step D: Disabling AVB verity/verification flags on $VBM_PART ($VBM_FLAGS -> 03)..."
+        blockdev --setrw "$VBM_DEV" 2>/dev/null || true
+        printf '\003' | dd of="$VBM_BLK" bs=1 seek=123 count=1 conv=notrunc 2>/dev/null
+        if dd if="$VBM_BLK" of="$VBM_DEV" bs=4096 count=1 conv=fsync 2>/dev/null; then
+          sync
+          ui_print "  $VBM_PART AVB flags updated to 0x03"
+        else
+          ui_print "  Warning: could not update $VBM_PART (if rebooting fails, flash vbmeta with --disable-verity --disable-verification)"
+        fi
+      elif [ "$VBM_MAGIC" = "AVB0" ]; then
+        ui_print "- Step D: $VBM_PART AVB flags already disabled (0x03)"
+      fi
+    fi
+    rm -f "$VBM_BLK"
+  fi
+done
+
+ui_print "- 7.3.10-cronoxremix-v1.0 Universal AnyKernel3 install complete!"
