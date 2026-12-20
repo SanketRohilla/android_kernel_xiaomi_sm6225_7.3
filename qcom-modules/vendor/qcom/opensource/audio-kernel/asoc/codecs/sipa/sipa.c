@@ -1638,7 +1638,7 @@ static ssize_t sipa_cmd_show(
 			si_pa->rst_pin,
 			si_pa->owi_pin,
 			si_pa->owi_cur_mode[si_pa->scene], si_pa->owi_delay_us);
-		strncpy(buf, tb, BUF_SIZE);
+		strscpy(buf, tb, BUF_SIZE);
 		kfree(tb);
 		return strlen(buf);
 	}
@@ -1652,7 +1652,7 @@ static ssize_t sipa_cmd_show(
 
 	if (IS_DIGITAL_PA_TYPE(si_pa->chip_type)) {
 		sipa_91xx_reg_dump(si_pa, tb);
-		strncpy(buf, tb, BUF_SIZE);
+		strscpy(buf, tb, BUF_SIZE);
 		kfree(tb);
 		return strlen(buf);
 	}
@@ -1691,7 +1691,7 @@ static ssize_t sipa_cmd_show(
 		si_pa->rst_pin,
 		si_pa->disable_pin,
 		si_pa->dyn_ud_vdd_port);
-	strncpy(buf, tb, BUF_SIZE);
+	strscpy(buf, tb, BUF_SIZE);
 	kfree(tb);
 	return strlen(buf);
 }
