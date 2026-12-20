@@ -2192,8 +2192,7 @@ static int fts_get_mode_value(int mode, int value_type)
 
 static int fts_get_mode_all(int mode, int *value)
 {
-	if (mode < Touch_Mode_NUM && mode >= 0 &&
-	    value_type >= 0 && value_type < VALUE_TYPE_SIZE) {
+	if (mode < Touch_Mode_NUM && mode >= 0) {
 		value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
 		value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
 		value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
