@@ -2892,6 +2892,7 @@ int oplus_display_set_power(struct drm_connector *connector,
 					DRM_PANEL_EVENT_BLANK, 0, true);
 		}
 
+		rc = dsi_display_set_power(connector, power_mode, disp);
 		__oplus_set_power_status(OPLUS_DISPLAY_POWER_DOZE_SUSPEND);
 		break;
 
@@ -2921,9 +2922,11 @@ int oplus_display_set_power(struct drm_connector *connector,
 		}
 #endif /* OPLUS_FEATURE_DISPLAY_ONSCREENFINGERPRINT */
 
+		rc = dsi_display_set_power(connector, power_mode, disp);
 		__oplus_set_power_status(OPLUS_DISPLAY_POWER_ON);
+		/* Panel is already powered on above; QTI touch drivers resume only on post-unblank (early_trigger=false). */
 		oplus_panel_event_data_notifier_trigger(display->panel,
-				DRM_PANEL_EVENT_UNBLANK, 0, true);
+				DRM_PANEL_EVENT_UNBLANK, 0, false);
 		break;
 
 	case SDE_MODE_DPMS_OFF:

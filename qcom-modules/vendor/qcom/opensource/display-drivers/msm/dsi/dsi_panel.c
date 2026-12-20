@@ -6797,6 +6797,7 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 	__oplus_set_power_status(OPLUS_DISPLAY_POWER_DOZE);
 #endif /* OPLUS_FEATURE_DISPLAY */
 exit:
+	k73_mi_disp_post_lp(panel, rc);
 	mutex_unlock(&panel->panel_lock);
 	return rc;
 }
@@ -6822,6 +6823,7 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 	__oplus_set_power_status(OPLUS_DISPLAY_POWER_DOZE_SUSPEND);
 #endif /* OPLUS_FEATURE_DISPLAY */
 exit:
+	k73_mi_disp_post_lp(panel, rc);
 	mutex_unlock(&panel->panel_lock);
 	return rc;
 }
@@ -6851,6 +6853,7 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 	     panel->power_mode == SDE_MODE_DPMS_LP2))
 		dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 			"ibb", REGULATOR_MODE_NORMAL);
+	k73_mi_disp_pre_nolp(panel);
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_NOLP);
 	if (rc)
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_NOLP cmd, rc=%d\n",
@@ -6859,6 +6862,7 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 	oplus_panel_set_aod_off_te_timestamp(panel);
 	__oplus_set_power_status(OPLUS_DISPLAY_POWER_ON);
 #endif /* OPLUS_FEATURE_DISPLAY */
+	k73_mi_disp_post_nolp(panel, rc);
 exit:
 	mutex_unlock(&panel->panel_lock);
 	return rc;
@@ -7788,6 +7792,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	oplus_global_hbm_flags = 0;
 #endif /* OPLUS_FEATURE_DISPLAY */
 	panel->power_mode = SDE_MODE_DPMS_OFF;
+	k73_mi_disp_panel_off(panel);
 
 	mutex_unlock(&panel->panel_lock);
 	return rc;

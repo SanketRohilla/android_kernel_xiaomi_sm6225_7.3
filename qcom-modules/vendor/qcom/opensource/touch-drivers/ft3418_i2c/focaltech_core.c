@@ -681,7 +681,7 @@ static irqreturn_t fts_irq_handler(int irq, void *data)
     int ret = 0;
     struct fts_ts_data *ts_data = fts_data;
 
-    if ((ts_data->gesture_mode) && (ts_data->pm_suspend)) {
+    if ((ts_data->gesture_mode || ts_data->suspended_in_gesture) && ts_data->pm_suspend) {
         ret = wait_for_completion_timeout(
                   &ts_data->pm_completion,
                   msecs_to_jiffies(FTS_TIMEOUT_COMERR_PM));
@@ -1051,6 +1051,9 @@ static int fts_power_source_exit(struct fts_ts_data *ts_data)
     fts_gesture_vcc_release(ts_data);
     fts_power_source_ctrl(ts_data, DISABLE);
 
+    if (gpio_is_valid(ts_data->pdata->avdd_gpio))
+        gpio_free(ts_data->pdata->avdd_gpio);
+
     if (!IS_ERR_OR_NULL(ts_data->vdd)) {
         if (regulator_count_voltages(ts_data->vdd) > 0)
             regulator_set_voltage(ts_data->vdd, 0, FTS_VTG_MAX_UV);
@@ -1334,8 +1337,10 @@ static void fts_ts_panel_notifier_callback(enum panel_event_notifier_tag tag,
               notification->notif_data.early_trigger);
     switch (notification->notif_type) {
     case DRM_PANEL_EVENT_UNBLANK:
-        if (!notification->notif_data.early_trigger && ts_data->ts_workqueue)
+        if (!notification->notif_data.early_trigger && ts_data->ts_workqueue) {
+            cancel_work_sync(&ts_data->suspend_work);
             queue_work(ts_data->ts_workqueue, &ts_data->resume_work);
+        }
         break;
     case DRM_PANEL_EVENT_BLANK:
         if (notification->notif_data.early_trigger) {
@@ -1580,6 +1585,7 @@ static int fts_ts_probe_entry(struct fts_ts_data *ts_data)
     spin_lock_init(&ts_data->irq_lock);
     mutex_init(&ts_data->report_mutex);
     mutex_init(&ts_data->bus_lock);
+    mutex_init(&ts_data->pm_mutex);
 
 
     /* Init communication interface */
@@ -1872,13 +1878,16 @@ static int fts_ts_suspend(struct device *dev)
     struct fts_ts_data *ts_data = fts_data;
 
     FTS_FUNC_ENTER();
+    mutex_lock(&ts_data->pm_mutex);
     if (ts_data->suspended) {
         FTS_INFO("Already in suspend state");
+        mutex_unlock(&ts_data->pm_mutex);
         return 0;
     }
 
     if (ts_data->fw_loading) {
         FTS_INFO("fw upgrade in process, can't suspend");
+        mutex_unlock(&ts_data->pm_mutex);
         return 0;
     }
 
@@ -1888,7 +1897,9 @@ static int fts_ts_suspend(struct device *dev)
     fts_esdcheck_suspend();
 #endif
 
-    if (ts_data->gesture_mode || ts_data->aod_changed) {
+    /* Snapshot gesture/AOD state so resume reverses the exact suspend path even if toggles change during sleep. */
+    ts_data->suspended_in_gesture = (ts_data->gesture_mode || ts_data->aod_changed);
+    if (ts_data->suspended_in_gesture) {
         if (!ts_data->gesture_vcc_enabled && !IS_ERR_OR_NULL(ts_data->vcc_i2c)) {
             ret = regulator_enable(ts_data->vcc_i2c);
             if (ret)
@@ -1917,6 +1928,7 @@ static int fts_ts_suspend(struct device *dev)
 
     fts_release_all_finger();
     ts_data->suspended = true;
+    mutex_unlock(&ts_data->pm_mutex);
     FTS_FUNC_EXIT();
     return 0;
 }
@@ -1926,8 +1938,10 @@ static int fts_ts_resume(struct device *dev)
     struct fts_ts_data *ts_data = fts_data;
 
     FTS_FUNC_ENTER();
+    mutex_lock(&ts_data->pm_mutex);
     if (!ts_data->suspended) {
         FTS_INFO("Already in awake state");
+        mutex_unlock(&ts_data->pm_mutex);
         return 0;
     }
 
@@ -1950,14 +1964,15 @@ static int fts_ts_resume(struct device *dev)
     fts_esdcheck_resume();
 #endif
 
-    if (ts_data->gesture_mode) {
+    if (ts_data->suspended_in_gesture) {
         fts_gesture_resume(ts_data);
-    } else {
-        fts_irq_enable();
+        ts_data->suspended_in_gesture = false;
     }
-
     ts_data->suspended = false;
+    /* Always ensure IRQ depth is balanced on wake even if gesture/AOD toggled while suspended. */
+    fts_irq_enable();
 
+    mutex_unlock(&ts_data->pm_mutex);
     FTS_FUNC_EXIT();
     return 0;
 }
@@ -2039,7 +2054,7 @@ static int fts_set_cur_value(int fts_mode, int fts_value)
 	uint8_t temp_value = 0;
 	uint8_t ret = 0;
 	uint8_t reg_value = 0;
-	if (fts_mode >= Touch_Mode_NUM && fts_mode < 0) {
+	if (fts_mode >= Touch_Mode_NUM || fts_mode < 0) {
 		FTS_ERROR("fts mode is error:%d", fts_mode);
 		return -EINVAL;
 	} else if (xiaomi_touch_interfaces.touch_mode[fts_mode][SET_CUR_VALUE] >
@@ -2166,7 +2181,8 @@ static int fts_set_cur_value(int fts_mode, int fts_value)
 static int fts_get_mode_value(int mode, int value_type)
 {
 	int value = -1;
-	if (mode < Touch_Mode_NUM && mode >= 0)
+	if (mode < Touch_Mode_NUM && mode >= 0 &&
+	    value_type >= 0 && value_type < VALUE_TYPE_SIZE)
 		value = xiaomi_touch_interfaces.touch_mode[mode][value_type];
 	else
 		FTS_ERROR("don't support\n");
@@ -2176,7 +2192,8 @@ static int fts_get_mode_value(int mode, int value_type)
 
 static int fts_get_mode_all(int mode, int *value)
 {
-	if (mode < Touch_Mode_NUM && mode >= 0) {
+	if (mode < Touch_Mode_NUM && mode >= 0 &&
+	    value_type >= 0 && value_type < VALUE_TYPE_SIZE) {
 		value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
 		value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
 		value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
