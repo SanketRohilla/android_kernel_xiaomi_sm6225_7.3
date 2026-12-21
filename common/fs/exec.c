@@ -2053,12 +2053,7 @@ int kernel_execve(const char *kernel_filename,
 	if (retval < 0)
 		return retval;
 
-	retval = bprm_execve(bprm);
-#ifdef CONFIG_KSU_SUSFS
-	if (unlikely(is_su_session))
-		(void)ksu_handle_post_execveat_sucompat(&fd, &filename, &argv, &envp, &flags, &retval);
-#endif // #ifdef CONFIG_KSU_SUSFS
-	return retval;
+	return bprm_execve(bprm);
 }
 
 void set_binfmt(struct linux_binfmt *new)
