@@ -217,6 +217,8 @@ static u32 legacy_unmapped_allow_mask(u16 tclass)
 		       SYSTEM__X509_CERTIFICATE_LOAD;
 	case SECCLASS_IO_URING:
 		return IO_URING__ALLOWED;
+	case SECCLASS_BPF:
+		return BPF__MAP_CREATE_AS | BPF__PROG_LOAD_AS;
 	case SECCLASS_FILE:
 	case SECCLASS_DIR:
 	case SECCLASS_LNK_FILE:
