@@ -7,8 +7,8 @@
  * 2. Exposes /proc/oplus_scheduler/sched_assist/{sched_assist_enabled,sched_assist_scene,
  *    ux_task,ux_task_app,im_flag,im_flag_app} and /proc/oplus_binder/{async_ux_enable,
  *    ux_flag,all_tasks_ux_sts}.
- * 3. Implements native 7.3 EEVDF UX boost (tighter virtual deadline and Gold-core
- *    idle wake placement) via ACK sched vendor hooks.
+ * 3. Implements native 7.3 EEVDF UX boost (tighter virtual deadline, Gold-core
+ *    idle wake placement, and sync Binder UX inheritance).
  */
 #include <linux/atomic.h>
 #include <linux/cpumask.h>
@@ -26,6 +26,7 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 #include <trace/hooks/sched.h>
+#include "../android/binder_internal.h"
 
 static int nandswap_fn_enable;
 static int nandswap_dev_life;
@@ -71,6 +72,25 @@ static void cos_update_ux_bits(struct task_struct *p, u8 ux_state, u8 im_flag,
 		if (set_im)
 			new = (new & ~(COS_IM_MASK << COS_IM_SHIFT)) |
 			      (((u64)im_flag & COS_IM_MASK) << COS_IM_SHIFT);
+	} while (cmpxchg(&p->android_vendor_data1[COS_UX_SLOT], old, new) != old);
+#endif
+}
+
+static void cos_adjust_inherit(struct task_struct *p, int delta)
+{
+#ifdef CONFIG_ANDROID_VENDOR_OEM_DATA
+	u64 old, new;
+	int cnt;
+
+	do {
+		old = READ_ONCE(p->android_vendor_data1[COS_UX_SLOT]);
+		cnt = (int)((old >> COS_INH_SHIFT) & COS_INH_MASK) + delta;
+		if (cnt < 0)
+			cnt = 0;
+		else if (cnt > 250)
+			cnt = 250;
+		new = (old & ~(COS_INH_MASK << COS_INH_SHIFT)) |
+		      (((u64)cnt & COS_INH_MASK) << COS_INH_SHIFT);
 	} while (cmpxchg(&p->android_vendor_data1[COS_UX_SLOT], old, new) != old);
 #endif
 }
@@ -375,7 +395,7 @@ static void cos_rvh_place_entity(void *unused, struct cfs_rq *cfs_rq,
 	if (!cos_is_ux(p))
 		return;
 
-	/* Give UX threads a tighter 0.5 ms virtual EEVDF deadline */
+	/* Give UX / binder-inherited threads a tighter 0.5 ms virtual EEVDF deadline */
 	target_dl = se->vruntime + UX_EEVDF_SLICE_NS;
 	if ((s64)(se->deadline - target_dl) > 0)
 		se->deadline = target_dl;
@@ -407,6 +427,38 @@ static void cos_rvh_select_task_rq_fair(void *unused, struct task_struct *p,
 	}
 }
 #endif
+
+void oplus_cos_binder_transaction_init(struct binder_transaction *t)
+{
+	if (!t)
+		return;
+	t->cos_ux_state = 0;
+	if (!READ_ONCE(binder_async_ux_enable))
+		return;
+	if (!t->is_async && cos_is_ux(current))
+		t->cos_ux_state = 1;
+}
+
+void oplus_cos_binder_set_priority(struct binder_transaction *t,
+				   struct task_struct *task)
+{
+	if (!t || !task || t->is_async)
+		return;
+	if (t->cos_ux_state == 1) {
+		cos_adjust_inherit(task, 1);
+		t->cos_ux_state = 2;
+	}
+}
+
+void oplus_cos_binder_restore_priority(struct binder_transaction *t)
+{
+	if (!t)
+		return;
+	if (t->cos_ux_state == 2) {
+		cos_adjust_inherit(current, -1);
+		t->cos_ux_state = 0;
+	}
+}
 
 static int __init oplus_cos_compat_init(void)
 {
@@ -457,7 +509,7 @@ static int __init oplus_cos_compat_init(void)
 	register_trace_android_rvh_select_task_rq_fair(cos_rvh_select_task_rq_fair, NULL);
 #endif
 
-	pr_info("oplus_cos_compat: ColorOS procfs + EEVDF UX hooks initialized\n");
+	pr_info("oplus_cos_compat: ColorOS procfs + EEVDF UX/Binder hooks initialized\n");
 	return 0;
 }
 subsys_initcall(oplus_cos_compat_init);

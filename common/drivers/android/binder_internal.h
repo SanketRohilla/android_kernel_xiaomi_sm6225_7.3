@@ -596,6 +596,9 @@ struct binder_transaction {
 	 * during thread teardown
 	 */
 	spinlock_t lock;
+#ifdef CONFIG_OPLUS_COS_COMPAT
+	u8 cos_ux_state;
+#endif
 };
 
 /**
@@ -632,6 +635,18 @@ void binder_remove_device(struct binder_device *device);
 
 #if IS_ENABLED(CONFIG_KUNIT)
 vm_fault_t binder_vm_fault(struct vm_fault *vmf);
+#endif
+
+#ifdef CONFIG_OPLUS_COS_COMPAT
+void oplus_cos_binder_transaction_init(struct binder_transaction *t);
+void oplus_cos_binder_set_priority(struct binder_transaction *t,
+				   struct task_struct *task);
+void oplus_cos_binder_restore_priority(struct binder_transaction *t);
+#else
+static inline void oplus_cos_binder_transaction_init(struct binder_transaction *t) {}
+static inline void oplus_cos_binder_set_priority(struct binder_transaction *t,
+						 struct task_struct *task) {}
+static inline void oplus_cos_binder_restore_priority(struct binder_transaction *t) {}
 #endif
 
 #endif /* _LINUX_BINDER_INTERNAL_H */
