@@ -1360,6 +1360,15 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
+	/*
+	 * Android 25Q2 netbpfload enforces an LTS major.minor allowlist (max 6.18)
+	 * and netd.o caps some progs at < 7.3.0; keep utsname()->release at 7.3.10
+	 * for everyone else and only present 6.18.67 to the BPF loaders.
+	 */
+	if (!strcmp(current->comm, "netbpfload") ||
+	    !strcmp(current->comm, "bpfloader"))
+		strscpy(tmp.release, "6.18.67-cronoxremix-v1.0",
+			sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
