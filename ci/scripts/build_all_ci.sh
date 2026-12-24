@@ -137,7 +137,7 @@ case "$LTO_MODE" in
 esac
 
 if [ "$STAGE" = "all" ] || [ "$STAGE" = "gki" ]; then
-echo "=== Phase 1: Configure GKI 7.3.10 (VARIANT=$VARIANT, LTO=$LTO_MODE, LOCALVERSION=$LOCALVERSION) ==="
+echo "=== Phase 1: Configure GKI 7.3.11 (VARIANT=$VARIANT, LTO=$LTO_MODE, LOCALVERSION=$LOCALVERSION) ==="
 cp -f "$ASSETS/gki_7310.config" "$OUT/.config"
 "$COMMON/scripts/config" --file "$OUT/.config" \
   --set-str LOCALVERSION "$LOCALVERSION" \
@@ -314,7 +314,7 @@ print_stats "Phase 2 end"
 
 KREL=$(cat "$OUT/include/config/kernel.release")
 echo "kernel.release=$KREL"
-EXPECTED_KREL="7.3.10${LOCALVERSION}"
+EXPECTED_KREL="7.3.11${LOCALVERSION}"
 [ "$KREL" = "$EXPECTED_KREL" ] || { echo "MISMATCH: $KREL != $EXPECTED_KREL"; exit 1; }
 fi
 
@@ -332,7 +332,7 @@ fi
 
 KREL=$(cat "$OUT/include/config/kernel.release")
 echo "kernel.release=$KREL"
-EXPECTED_KREL="7.3.10${LOCALVERSION}"
+EXPECTED_KREL="7.3.11${LOCALVERSION}"
 [ "$KREL" = "$EXPECTED_KREL" ] || { echo "MISMATCH: $KREL != $EXPECTED_KREL"; exit 1; }
 
 echo "=== Phase 3: Build soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
@@ -465,7 +465,7 @@ cp -f "$STAGE1_TAR" "$AK3_WORK/stage1_modules.tar.gz"
 cp -f "$VDLKM_IMG" "$AK3_WORK/vdlkm_tapas.img"
 
 VER_TAG=""
-ZIP_NAME="AnyKernel3-7.3.10-tapas-topaz-${VAR_LABEL}-${LTO_SUFFIX}.zip"
+ZIP_NAME="AnyKernel3-7.3.11-tapas-topaz-${VAR_LABEL}-${LTO_SUFFIX}.zip"
 
 sed -i "s/^kernel\.string=.*/kernel.string=${KREL} (${VAR_LABEL}\/${LTO_SUFFIX}) by sanketrohilla/" "$AK3_WORK/anykernel.sh"
 cat > "$AK3_WORK/banner" <<EOF

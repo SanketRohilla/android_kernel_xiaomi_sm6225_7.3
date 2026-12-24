@@ -1,9 +1,9 @@
 ### AnyKernel3 Ramdisk Mod Script
-## tapas / topaz (SM6225) — Linux 7.3.10-cronoxremix-v1.0
+## tapas / topaz (SM6225) — Linux 7.3.11-cronoxremix-v1.0
 
 ### AnyKernel setup
 properties() { '
-kernel.string=7.3.10-cronoxremix-v1.0 by sanketrohilla
+kernel.string=7.3.11-cronoxremix-v1.0 by sanketrohilla
 do.devicecheck=1
 do.modules=0
 do.systemless=0
@@ -316,4 +316,4 @@ for VBM_PART in "vbmeta$SLOT" "vbmeta_system$SLOT"; do
   fi
 done
 
-ui_print "- 7.3.10-cronoxremix-v1.0 Universal AnyKernel3 install complete!"
+ui_print "- 7.3.11-cronoxremix-v1.0 Universal AnyKernel3 install complete!"
