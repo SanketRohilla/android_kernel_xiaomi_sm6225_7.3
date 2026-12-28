@@ -203,6 +203,13 @@ config PM_WAKELOCKS_GC
 	depends on PM_WAKELOCKS
 	default y
 
+config BOEFFLA_WL_BLOCKER
+	bool "Boeffla generic kernel wakelock blocker"
+	depends on PM_SLEEP
+	help
+	  Generic RCU wakelock blocker exposing /sys/class/misc/boeffla_wakelock_blocker/
+	  to block semicolon-separated wakeup sources dynamically at runtime.
+
 config PM_QOS_CPU_SYSTEM_WAKEUP
 	bool "User space interface for CPU system wakeup QoS"
 	depends on CPU_IDLE
