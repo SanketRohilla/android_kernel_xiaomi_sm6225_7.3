@@ -97,6 +97,205 @@ if [ -x "$LPTOOLS" ]; then
 fi
 VDLKM_REAL=$(readlink -f "$VDLKM_DEV" 2>/dev/null || echo "$VDLKM_DEV")
 
+### Pre-flash Backup: Save current boot/modules/vbmeta (+ recovery if bundled) as a flashable zip
+backup_current_kernel() {
+  local cand real_cand is_persistent probe_dir free_kb zip_bin ts bdir stage rec_present
+  local bk_zip_name bk_tar_name tmp_out final_out rec_a_sha rec_b_sha rec_b_gz
+
+  bk_run() {
+    local cmd="$1"
+    shift
+    if command -v "$cmd" >/dev/null 2>&1; then
+      "$cmd" "$@"
+    elif [ -x "$BIN/busybox" ]; then
+      "$BIN/busybox" "$cmd" "$@"
+    else
+      return 127
+    fi
+  }
+
+  zip_bin=""
+  for z in "$(command -v zip 2>/dev/null)" /sbin/zip /system/bin/zip /vendor/bin/zip /tmp/bin/zip; do
+    if [ -n "$z" ] && [ -x "$z" ]; then
+      zip_bin="$z"
+      break
+    fi
+  done
+
+  bdir=""
+  for cand in /sdcard /data/media/0 /external_sd /usb_otg; do
+    [ -e "$cand" ] || continue
+    real_cand=$(readlink -f "$cand" 2>/dev/null || echo "$cand")
+    is_persistent=0
+    case "$real_cand" in
+      /data|/data/*)
+        awk '$2=="/data" && $3!="tmpfs" && $3!="ramfs" && $3!="rootfs"{found=1} END{exit !found}' /proc/mounts 2>/dev/null && is_persistent=1
+        ;;
+      /sdcard*|/external_sd*|/usb_otg*|/storage/*)
+        awk -v p="$real_cand" '($2==p || index(p, $2 "/")==1) && $2!="/" && $3!="tmpfs" && $3!="ramfs" && $3!="rootfs"{found=1} END{exit !found}' /proc/mounts 2>/dev/null && is_persistent=1
+        ;;
+    esac
+    [ "$is_persistent" = "1" ] || continue
+
+    probe_dir="$real_cand/CronoxRemix_Backup"
+    if mkdir -p "$probe_dir" 2>/dev/null && touch "$probe_dir/.rw_probe" 2>/dev/null; then
+      rm -f "$probe_dir/.rw_probe"
+      free_kb=$(bk_run df -Pk "$probe_dir" 2>/dev/null | awk 'NR>1{val=$(NF-2)} END{print val+0}')
+      if [ "${free_kb:-0}" -gt 0 ] && [ "$free_kb" -lt 409600 ]; then
+        continue
+      fi
+      bdir="$probe_dir"
+      break
+    fi
+  done
+
+  if [ -z "$bdir" ]; then
+    ui_print "! Warning: Internal storage not mounted/decrypted (or <400MB free) — skipping auto-backup."
+    return 0
+  fi
+
+  [ -x "$BIN/restore-update-binary" ] || {
+    ui_print "! Warning: restore-update-binary missing — skipping auto-backup."
+    return 0
+  }
+
+  ts=$(bk_run date +%Y%m%d-%H%M%S 2>/dev/null || echo "backup")
+  stage="$bdir/.staging_$$"
+  rm -rf "$stage"
+  mkdir -p "$stage/images" "$stage/tools" "$stage/META-INF/com/google/android" || {
+    ui_print "! Warning: Could not create backup staging dir — skipping auto-backup."
+    return 0
+  }
+
+  dump_backup_part() {
+    local part="$1" suffix="$2" dev="$3" out_gz="$4" reuse_gz="$5"
+    local real_dev sz got_sz rsha
+    real_dev=$(readlink -f "$dev" 2>/dev/null || echo "$dev")
+    [ -e "$real_dev" ] || return 1
+    sz=$(bk_run blockdev --getsize64 "$real_dev" 2>/dev/null || bk_run wc -c < "$real_dev" 2>/dev/null | awk '{print $1}' || echo 0)
+    [ "${sz:-0}" -gt 0 ] || return 1
+
+    if [ -n "$reuse_gz" ] && [ -f "$stage/images/$reuse_gz" ]; then
+      rsha=$(bk_run gzip -dc "$stage/images/$reuse_gz" | bk_run sha256sum | awk '{print $1}')
+      printf '%s|%s|%s|%s|%s\n' "$part" "$suffix" "$sz" "$rsha" "$reuse_gz" >> "$stage/backup.manifest"
+      return 0
+    fi
+
+    ui_print "  Backing up ${part}${suffix}..."
+    dd if="$real_dev" bs=1048576 2>/dev/null | bk_run gzip -1 > "$stage/images/$out_gz" || return 1
+    got_sz=$(bk_run gzip -dc "$stage/images/$out_gz" | bk_run wc -c | awk '{print $1}')
+    [ "$got_sz" = "$sz" ] || return 1
+    rsha=$(bk_run gzip -dc "$stage/images/$out_gz" | bk_run sha256sum | awk '{print $1}')
+    [ -n "$rsha" ] || return 1
+    printf '%s|%s|%s|%s|%s\n' "$part" "$suffix" "$sz" "$rsha" "$out_gz" >> "$stage/backup.manifest"
+    return 0
+  }
+
+  ui_print "- Backing up current kernel partitions to $bdir..."
+  : > "$stage/backup.manifest"
+
+  BOOT_DEV=""
+  for cand in "/dev/block/by-name/boot$SLOT" "/dev/block/bootdevice/by-name/boot$SLOT"; do
+    [ -e "$cand" ] && BOOT_DEV="$cand" && break
+  done
+  if [ -z "$BOOT_DEV" ] || ! dump_backup_part boot "$SLOT" "$BOOT_DEV" "boot${SLOT}.img.gz" ""; then
+    ui_print "! Warning: boot$SLOT backup failed — skipping auto-backup."
+    rm -rf "$stage"
+    return 0
+  fi
+
+  if ! dump_backup_part vendor_boot "$SLOT" "$VB_DEV" "vendor_boot${SLOT}.img.gz" ""; then
+    ui_print "! Warning: vendor_boot$SLOT backup failed — skipping auto-backup."
+    rm -rf "$stage"
+    return 0
+  fi
+
+  if [ -e "$VDLKM_DEV" ]; then
+    if ! dump_backup_part vendor_dlkm "$SLOT" "$VDLKM_DEV" "vendor_dlkm${SLOT}.img.gz" ""; then
+      ui_print "! Warning: vendor_dlkm$SLOT backup failed — skipping auto-backup."
+      rm -rf "$stage"
+      return 0
+    fi
+  fi
+
+  for vpart in "vbmeta" "vbmeta_system"; do
+    vdev=""
+    for cand in "/dev/block/by-name/${vpart}${SLOT}" "/dev/block/bootdevice/by-name/${vpart}${SLOT}"; do
+      [ -e "$cand" ] && vdev="$cand" && break
+    done
+    [ -n "$vdev" ] && dump_backup_part "$vpart" "$SLOT" "$vdev" "${vpart}${SLOT}.img.gz" "" || true
+  done
+
+  rec_present=0
+  if [ -f "$AKHOME/recovery.img" ]; then
+    rec_present=1
+    rec_a_dev=""
+    rec_b_dev=""
+    for cand in "/dev/block/by-name/recovery_a" "/dev/block/bootdevice/by-name/recovery_a"; do
+      [ -e "$cand" ] && rec_a_dev="$cand" && break
+    done
+    for cand in "/dev/block/by-name/recovery_b" "/dev/block/bootdevice/by-name/recovery_b"; do
+      [ -e "$cand" ] && rec_b_dev="$cand" && break
+    done
+    if [ -n "$rec_a_dev" ] && dump_backup_part recovery _a "$rec_a_dev" "recovery_a.img.gz" ""; then
+      if [ -n "$rec_b_dev" ]; then
+        rec_a_sha=$(bk_run gzip -dc "$stage/images/recovery_a.img.gz" | bk_run sha256sum | awk '{print $1}')
+        rec_b_sha=$(dd if="$(readlink -f "$rec_b_dev")" bs=1048576 2>/dev/null | bk_run sha256sum | awk '{print $1}')
+        if [ "$rec_a_sha" = "$rec_b_sha" ]; then
+          rec_b_gz="recovery_a.img.gz"
+          ui_print "  recovery_b matches recovery_a (deduplicated)"
+          dump_backup_part recovery _b "$rec_b_dev" "recovery_b.img.gz" "$rec_b_gz" || true
+        else
+          dump_backup_part recovery _b "$rec_b_dev" "recovery_b.img.gz" "" || true
+        fi
+      fi
+    elif [ -n "$rec_b_dev" ]; then
+      dump_backup_part recovery _b "$rec_b_dev" "recovery_b.img.gz" "" || true
+    fi
+  fi
+
+  cat > "$stage/backup.meta" <<EOF
+BACKUP_SLOT=$SLOT
+CREATED=$ts
+INCLUDES_RECOVERY=$rec_present
+EOF
+
+  cp -f "$BIN/restore-update-binary" "$stage/META-INF/com/google/android/update-binary"
+  chmod 755 "$stage/META-INF/com/google/android/update-binary"
+  cp -f "$AKHOME/META-INF/com/google/android/updater-script" "$stage/META-INF/com/google/android/updater-script"
+  cp -f "$BIN/busybox" "$stage/tools/busybox"
+  chmod 755 "$stage/tools/busybox"
+  [ -x "$LPTOOLS" ] && cp -f "$LPTOOLS" "$stage/tools/lptools_static" && chmod 755 "$stage/tools/lptools_static"
+
+  if [ -n "$zip_bin" ]; then
+    bk_zip_name="CronoxRemix-Backup-${ts}-slot${SLOT#_}.zip"
+    tmp_out="$stage/${bk_zip_name}"
+    final_out="$bdir/$bk_zip_name"
+    (cd "$stage" && "$zip_bin" -0 -r -q "$tmp_out" META-INF tools backup.meta backup.manifest images) || tmp_out=""
+    if [ -n "$tmp_out" ] && [ -s "$tmp_out" ] && bk_run unzip -l "$tmp_out" 2>/dev/null | grep -q "backup.manifest"; then
+      mv -f "$tmp_out" "$final_out"
+      ui_print "  Flashable restore zip saved:"
+      ui_print "  $final_out"
+      rm -rf "$stage"
+      return 0
+    fi
+  fi
+
+  bk_tar_name="CronoxRemix-Backup-${ts}-slot${SLOT#_}.tar"
+  tmp_out="$stage/${bk_tar_name}"
+  final_out="$bdir/$bk_tar_name"
+  if (cd "$stage" && tar -cf "$tmp_out" META-INF tools backup.meta backup.manifest images 2>/dev/null) && [ -s "$tmp_out" ]; then
+    mv -f "$tmp_out" "$final_out"
+    ui_print "  Notice: no 'zip' binary in this recovery; saved tar backup at:"
+    ui_print "  $final_out"
+  else
+    ui_print "! Warning: Failed writing backup archive — continuing flash."
+  fi
+  rm -rf "$stage"
+}
+
+backup_current_kernel
+
 VDLKM_IMG_BYTES=$(wc -c < "$VDLKM_IMG")
 VDLKM_PART_BYTES=0
 [ -e "$VDLKM_DEV" ] && VDLKM_PART_BYTES=$(blockdev --getsize64 "$VDLKM_DEV" 2>/dev/null || echo 0)
