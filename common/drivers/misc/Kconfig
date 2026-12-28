@@ -623,4 +623,12 @@ config OPLUS_COS_COMPAT
 	  Exposes /proc/nandswap/{fn_enable,dev_life} and /proc/oplus_mem/swappiness_para
 	  hooks for ColorOS RAM Expansion using upstream Linux loop swap.
 
+config KPROFILES
+	bool "KProfiles performance/battery profile manager"
+	depends on CPU_FREQ
+	help
+	  Lightweight kernel performance profile manager exposing
+	  /sys/module/kprofiles/parameters/{kp_mode,auto_kprofiles} and
+	  /sys/kernel/kprofiles/ with cpufreq QoS and display-state hooks.
+
 endmenu

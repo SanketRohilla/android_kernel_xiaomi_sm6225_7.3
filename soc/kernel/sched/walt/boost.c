@@ -4,6 +4,7 @@
  */
 
 #include <linux/of.h>
+#include <linux/kprofiles.h>
 
 #include "walt.h"
 #include "trace.h"
@@ -346,8 +347,61 @@ done:
 	return ret;
 }
 
+#if IS_ENABLED(CONFIG_KPROFILES)
+static bool walt_kp_baseline_saved;
+static unsigned int walt_kp_base_upmigrate_pct;
+static unsigned int walt_kp_base_downmigrate_pct;
+static unsigned int walt_kp_base_input_boost_ms;
+
+static int walt_kp_notifier_cb(struct notifier_block *nb,
+			       unsigned long action, void *data)
+{
+	if (!walt_kp_baseline_saved) {
+		walt_kp_base_upmigrate_pct = sysctl_sched_group_upmigrate_pct;
+		walt_kp_base_downmigrate_pct = sysctl_sched_group_downmigrate_pct;
+		walt_kp_base_input_boost_ms = sysctl_input_boost_ms;
+		walt_kp_baseline_saved = true;
+	}
+
+	switch (action) {
+	case KP_MODE_BATTERY:
+		sysctl_sched_group_upmigrate_pct = 115;
+		sysctl_sched_group_downmigrate_pct = 105;
+		sysctl_input_boost_ms = 20;
+		break;
+	case KP_MODE_PERFORMANCE:
+		sysctl_sched_group_upmigrate_pct = 85;
+		sysctl_sched_group_downmigrate_pct = 80;
+		sysctl_input_boost_ms = 80;
+		break;
+	case KP_MODE_BALANCED:
+	case KP_MODE_DISABLED:
+	default:
+		sysctl_sched_group_upmigrate_pct = walt_kp_base_upmigrate_pct;
+		sysctl_sched_group_downmigrate_pct = walt_kp_base_downmigrate_pct;
+		sysctl_input_boost_ms = walt_kp_base_input_boost_ms;
+		break;
+	}
+
+	walt_update_group_thresholds();
+	return NOTIFY_OK;
+}
+
+static struct notifier_block walt_kp_nb = {
+	.notifier_call = walt_kp_notifier_cb,
+};
+#endif
+
 void walt_boost_init(void)
 {
+	int mode;
+
 	/* force call the callbacks for default boost */
 	sched_set_boost(FULL_THROTTLE_BOOST);
+#if IS_ENABLED(CONFIG_KPROFILES)
+	kp_register_notifier(&walt_kp_nb);
+	mode = kp_active_mode();
+	if (mode != KP_MODE_DISABLED)
+		walt_kp_notifier_cb(&walt_kp_nb, (unsigned long)mode, NULL);
+#endif
 }

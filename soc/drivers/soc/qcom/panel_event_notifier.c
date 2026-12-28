@@ -8,6 +8,7 @@
 #include <linux/mutex.h>
 #include <linux/module.h>
 #include <linux/soc/qcom/panel_event_notifier.h>
+#include <linux/kprofiles.h>
 
 struct panel_event_notifier_entry {
 	panel_event_notifier_handler handler;
@@ -134,6 +135,20 @@ void panel_event_notification_trigger(enum panel_event_notifier_tag tag,
 	if (!panel_event_notifier_tag_valid(tag)) {
 		pr_err("Invalid panel notifier tag\n");
 		return;
+	}
+
+	if (tag == PANEL_EVENT_NOTIFICATION_PRIMARY && notification) {
+		switch (notification->notif_type) {
+		case DRM_PANEL_EVENT_UNBLANK:
+			kp_notify_screen_state(true);
+			break;
+		case DRM_PANEL_EVENT_BLANK:
+		case DRM_PANEL_EVENT_BLANK_LP:
+			kp_notify_screen_state(false);
+			break;
+		default:
+			break;
+		}
 	}
 
 	for (i = 0; i < PANEL_EVENT_NOTIFIER_CLIENT_MAX; i++) {
