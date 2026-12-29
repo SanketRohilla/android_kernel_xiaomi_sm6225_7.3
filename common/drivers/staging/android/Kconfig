@@ -17,3 +17,12 @@ config ASHMEM_RUST
 
 config ASHMEM_C
 	def_bool ASHMEM && !ASHMEM_RUST
+
+config ION_LEGACY
+	bool "Legacy /dev/ion compatibility bridge over DMA-BUF heaps"
+	depends on DMABUF_HEAPS
+	default n
+	help
+	  Exposes /dev/ion implementing mainline ION_IOC_ALLOC,
+	  ION_IOC_HEAP_QUERY, and ION_IOC_ABI_VERSION on top of
+	  Linux DMA-BUF heaps for Android 11 userspace compatibility.

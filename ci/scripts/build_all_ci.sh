@@ -170,6 +170,7 @@ cp -f "$ASSETS/gki_7310.config" "$OUT/.config"
   --disable RCU_LAZY_DEFAULT_OFF \
   --enable NTSYNC \
   --enable MEMFD_ASHMEM_SHIM \
+  --enable ION_LEGACY \
   --enable IP_SET \
   --enable IP_SET_HASH_IP \
   --enable IP_SET_HASH_NET \
