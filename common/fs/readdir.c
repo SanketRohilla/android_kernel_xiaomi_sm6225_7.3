@@ -24,7 +24,7 @@
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 #include <linux/susfs_def.h>
-extern bool susfs_is_inode_sus_path(struct mnt_idmap* idmap, struct inode *inode);
+extern __attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode);
 #endif
 
 #define dirent_size(dirent, len) offsetof(typeof(*(dirent)), d_name[len])
@@ -189,7 +189,6 @@ struct readdir_callback {
 	struct old_linux_dirent __user * dirent;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	struct super_block *sb;
-	struct mnt_idmap *idmap;
 #endif
 	int result;
 };
@@ -220,7 +219,7 @@ static bool fillonedir(struct dir_context *ctx, const char *name, int namlen,
 	if (!inode) {
 		goto orig_flow;
 	}
-	if (susfs_is_inode_sus_path(buf->idmap, inode)) {
+	if (susfs_is_inode_sus_path(inode)) {
 		iput(inode);
 		return true;
 	}
@@ -257,7 +256,6 @@ SYSCALL_DEFINE3(old_readdir, unsigned int, fd,
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	buf.sb = fd_file(f)->f_inode->i_sb;
-	buf.idmap = mnt_idmap(fd_file(f)->f_path.mnt);
 #endif
 
 	error = iterate_dir(fd_file(f), &buf.ctx);
@@ -285,7 +283,6 @@ struct getdents_callback {
 	struct linux_dirent __user * current_dir;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	struct super_block *sb;
-	struct mnt_idmap *idmap;
 #endif
 	int prev_reclen;
 	int error;
@@ -327,7 +324,7 @@ static bool filldir(struct dir_context *ctx, const char *name, int namlen,
 	if (!inode) {
 		goto orig_flow;
 	}
-	if (susfs_is_inode_sus_path(buf->idmap, inode)) {
+	if (susfs_is_inode_sus_path(inode)) {
 		iput(inode);
 		return true;
 	}
@@ -371,7 +368,6 @@ SYSCALL_DEFINE3(getdents, unsigned int, fd,
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	buf.sb = fd_file(f)->f_inode->i_sb;
-	buf.idmap = mnt_idmap(fd_file(f)->f_path.mnt);
 #endif
 
 	error = iterate_dir(fd_file(f), &buf.ctx);
@@ -394,7 +390,6 @@ struct getdents_callback64 {
 	struct linux_dirent64 __user * current_dir;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	struct super_block *sb;
-	struct mnt_idmap *idmap;
 #endif
 	int prev_reclen;
 	int error;
@@ -430,7 +425,7 @@ static bool filldir64(struct dir_context *ctx, const char *name, int namlen,
 	if (!inode) {
 		goto orig_flow;
 	}
-	if (susfs_is_inode_sus_path(buf->idmap, inode)) {
+	if (susfs_is_inode_sus_path(inode)) {
 		iput(inode);
 		return true;
 	}
@@ -475,7 +470,6 @@ SYSCALL_DEFINE3(getdents64, unsigned int, fd,
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	buf.sb = fd_file(f)->f_inode->i_sb;
-	buf.idmap = mnt_idmap(fd_file(f)->f_path.mnt);
 #endif
 
 	error = iterate_dir(fd_file(f), &buf.ctx);
@@ -507,7 +501,6 @@ struct compat_readdir_callback {
 	struct compat_old_linux_dirent __user *dirent;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	struct super_block *sb;
-	struct mnt_idmap *idmap;
 #endif
 	int result;
 };
@@ -539,7 +532,7 @@ static bool compat_fillonedir(struct dir_context *ctx, const char *name,
 	if (!inode) {
 		goto orig_flow;
 	}
-	if (susfs_is_inode_sus_path(buf->idmap, inode)) {
+	if (susfs_is_inode_sus_path(inode)) {
 		iput(inode);
 		return true;
 	}
@@ -576,7 +569,6 @@ COMPAT_SYSCALL_DEFINE3(old_readdir, unsigned int, fd,
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	buf.sb = fd_file(f)->f_inode->i_sb;
-	buf.idmap = mnt_idmap(fd_file(f)->f_path.mnt);
 #endif
 
 	error = iterate_dir(fd_file(f), &buf.ctx);
@@ -598,7 +590,6 @@ struct compat_getdents_callback {
 	struct compat_linux_dirent __user *current_dir;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	struct super_block *sb;
-	struct mnt_idmap *idmap;
 #endif
 	int prev_reclen;
 	int error;
@@ -640,7 +631,7 @@ static bool compat_filldir(struct dir_context *ctx, const char *name, int namlen
 	if (!inode) {
 		goto orig_flow;
 	}
-	if (susfs_is_inode_sus_path(buf->idmap, inode)) {
+	if (susfs_is_inode_sus_path(inode)) {
 		iput(inode);
 		return true;
 	}
@@ -683,7 +674,6 @@ COMPAT_SYSCALL_DEFINE3(getdents, unsigned int, fd,
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	buf.sb = fd_file(f)->f_inode->i_sb;
-	buf.idmap = mnt_idmap(fd_file(f)->f_path.mnt);
 #endif
 
 	error = iterate_dir(fd_file(f), &buf.ctx);

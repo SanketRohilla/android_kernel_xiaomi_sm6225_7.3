@@ -15,6 +15,7 @@
 #include <elf.h>
 #include <fnmatch.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <ctype.h>
 #include <string.h>
 #include <limits.h>
@@ -1892,7 +1893,7 @@ static void add_header(struct buffer *b, struct module *mod)
 	buf_printf(b, "\t.arch = MODULE_ARCH_INIT,\n");
 	buf_printf(b, "};\n");
 
-	if (!external_module)
+	if (!external_module || getenv("KBUILD_MOD_INTREE"))
 		buf_printf(b, "\nMODULE_INFO(intree, \"Y\");\n");
 
 	if (module_scmversion[0] != '\0')
