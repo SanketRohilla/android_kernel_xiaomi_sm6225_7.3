@@ -762,6 +762,9 @@ static bool is_chip_type_supported(unsigned int chip_type)
 
 static bool sipa_is_chip_en(sipa_dev_t *si_pa)
 {
+	if (NULL == si_pa || !is_chip_type_supported(si_pa->chip_type))
+		return false;
+
 	if (0 == si_pa->disable_pin) {
 		if (IS_DIGITAL_PA_TYPE(si_pa->chip_type)) {
 			if ((SIA91XX_ENABLE_LEVEL == gpio_get_value(si_pa->rst_pin))
@@ -2792,7 +2795,8 @@ unsigned int get_one_available_chip_type(unsigned int chip_type)
 
 static void sipa_set_rst(sipa_dev_t *si_pa, int value)
 {
-	if (0 == si_pa->disable_pin && !IS_SUPPORT_OWI_TYPE(si_pa->chip_type)) {
+	if (0 == si_pa->disable_pin && !IS_SUPPORT_OWI_TYPE(si_pa->chip_type) &&
+	    gpio_is_valid(si_pa->rst_pin)) {
 		gpio_set_value(si_pa->rst_pin, value);
 		usleep_range(1000, 1200);
 	}
@@ -2928,10 +2932,12 @@ int sipa_pending_actions(sipa_dev_t *si_pa)
 	return 0;
 }
 
-#ifdef CONFIG_SND_SOC_OPLUS_PA_MANAGER
 static int detect_i2c_slave(sipa_dev_t *si_pa)
 {
-	if (0 == si_pa->disable_pin && !IS_SUPPORT_OWI_TYPE(si_pa->chip_type)) {
+	int ret;
+
+	if (0 == si_pa->disable_pin && !IS_SUPPORT_OWI_TYPE(si_pa->chip_type) &&
+	    gpio_is_valid(si_pa->rst_pin)) {
 		pr_debug("[debug][%s] %s: reset the chip! \r\n", LOG_FLAG, __func__);
 
 		sipa_set_rst(si_pa, SIA81XX_DISABLE_LEVEL);
@@ -2941,16 +2947,16 @@ static int detect_i2c_slave(sipa_dev_t *si_pa)
 		usleep_range(1000, 1100);/* wait chip power up, the time must be > 1ms */
 	}
 
-	if (0 != sipa_regmap_check_chip_id(si_pa->regmap, si_pa->channel_num, si_pa->chip_type)) {
+	ret = sipa_regmap_check_chip_id(si_pa->regmap, si_pa->channel_num, si_pa->chip_type);
+	sipa_set_rst(si_pa, SIA81XX_DISABLE_LEVEL);
+	if (0 != ret) {
 		pr_warn("[ warn][%s] %s: sia81xx_regmap_check_chip_id failed !!! \r\n",
 			LOG_FLAG, __func__);
 		return -EINVAL;
 	}
 
-	sipa_set_rst(si_pa, SIA81XX_DISABLE_LEVEL);
 	return 0;
 }
-#endif /* CONFIG_SND_SOC_OPLUS_PA_MANAGER */
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
 int sipa_i2c_probe(struct i2c_client *client)
@@ -2971,6 +2977,7 @@ int sipa_i2c_probe(
 #endif /* CONFIG_SND_SOC_OPLUS_PA_MANAGER */
 
 	struct snd_soc_dai_driver *dai = NULL;
+	bool rst_requested = false;
 #ifdef CONFIG_SND_SOC_OPLUS_PA_MANAGER
 	oplus_speaker_probe_lock();
 #endif /* CONFIG_SND_SOC_OPLUS_PA_MANAGER */
@@ -3052,7 +3059,43 @@ int sipa_i2c_probe(
 			&& 0 == si_pa->channel_num)
 		g_default_sia_dev = si_pa;
 
+	if (0 == si_pa->disable_pin && !IS_SUPPORT_OWI_TYPE(si_pa->chip_type) &&
+	    gpio_is_valid(si_pa->rst_pin)) {
+		ret = devm_gpio_request_one(&client->dev, si_pa->rst_pin,
+					    GPIOF_OUT_INIT_LOW, "sipa_rst");
+		if (ret < 0) {
+			pr_err("[  err][%s] %s: failed to request rst_pin %d (%d)\n",
+				LOG_FLAG, __func__, si_pa->rst_pin, ret);
+			si_pa->client = NULL;
+			dev_set_drvdata(&client->dev, NULL);
+			si_pa->regmap = NULL;
+#ifdef CONFIG_SND_SOC_OPLUS_PA_MANAGER
+			oplus_speaker_probe_unlock();
+#endif /* CONFIG_SND_SOC_OPLUS_PA_MANAGER */
+			return ret;
+		}
+		rst_requested = true;
+	}
+
 	sipa_compatible_chips_adapt(si_pa);
+
+	if (!is_chip_type_supported(si_pa->chip_type) ||
+	    (!IS_DIGITAL_PA_TYPE(si_pa->chip_type) &&
+	     !IS_SUPPORT_OWI_TYPE(si_pa->chip_type) &&
+	     detect_i2c_slave(si_pa) != 0)) {
+		pr_info("[ info][%s] %s: no sipa chip at 0x%02x (type=%u), detaching i2c client\n",
+			LOG_FLAG, __func__, client->addr, si_pa->chip_type);
+		if (rst_requested)
+			devm_gpio_free(&client->dev, si_pa->rst_pin);
+		si_pa->chip_type = CHIP_TYPE_UNKNOWN;
+		si_pa->regmap = NULL;
+		si_pa->client = NULL;
+		dev_set_drvdata(&client->dev, NULL);
+#ifdef CONFIG_SND_SOC_OPLUS_PA_MANAGER
+		oplus_speaker_probe_unlock();
+#endif /* CONFIG_SND_SOC_OPLUS_PA_MANAGER */
+		return -ENODEV;
+	}
 
 #ifdef CONFIG_SND_SOC_OPLUS_PA_MANAGER
 	pr_info("%s, %d:,oplus_register start\n", __func__, __LINE__);
@@ -3557,8 +3600,17 @@ static int sipa_pinctrl_select(struct platform_device *pdev, sipa_dev_t *si_pa)
 		mutex_unlock(&sipa_mutex);
 #endif /* OPLUS_ARCH_EXTENDS */
 
-		/* set rst pin's direction */
-		gpio_direction_output(si_pa->rst_pin, SIA81XX_DISABLE_LEVEL);
+		/* set rst pin's direction transiently; sipa_i2c_probe owns rst_pin if present */
+		if (gpio_is_valid(si_pa->rst_pin)) {
+			if (gpio_request_one(si_pa->rst_pin, GPIOF_OUT_INIT_LOW,
+					     "sipa_rst_init") == 0) {
+				gpio_set_value(si_pa->rst_pin, SIA81XX_DISABLE_LEVEL);
+				gpio_free(si_pa->rst_pin);
+			} else {
+				pr_warn("[ warn][%s] %s: rst_pin %d busy during init\n",
+					LOG_FLAG, __func__, si_pa->rst_pin);
+			}
+		}
 
 		if (IS_DIGITAL_PA_TYPE(si_pa->chip_type)) {
 			if (gpio_is_valid(si_pa->irq_pin))

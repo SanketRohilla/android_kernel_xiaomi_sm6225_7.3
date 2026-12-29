@@ -7,7 +7,8 @@ softdep nopmi_chg pre: bq2589x_charger sm5602_fg
 softdep msm_kgsl pre: arm_smmu nvmem_qfprom socinfo
 softdep goodix_ts_9896 pre: msm_drm
 softdep dwc3_msm pre: phy-generic phy-msm-snps-hs phy-msm-ssusb-qmp eud
-softdep aw87xxx_dlkm pre: fs1815_dlkm 
+softdep fs1815_dlkm pre: sipa_dlkm
+softdep aw87xxx_dlkm pre: fs1815_dlkm sipa_dlkm
 softdep ipam pre: subsys-pil-tz
 softdep ipam pre: qcom-arm-smmu-mod
 softdep rmnet_ctl pre: ipam
