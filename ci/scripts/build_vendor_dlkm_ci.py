@@ -68,10 +68,22 @@ def main():
                 if n not in staged:
                     staged[n] = os.path.join(r, fn)
 
+    sign_file = os.path.join(args.kout, "scripts/sign-file")
+    key_pem = os.path.join(args.kout, "certs/signing_key.pem")
+    key_x509 = os.path.join(args.kout, "certs/signing_key.x509")
+    for req in (sign_file, key_pem, key_x509):
+        if not os.path.isfile(req):
+            raise FileNotFoundError(f"Missing kernel module signing asset: {req}")
+
     for src in staged.values():
         dst = os.path.join(mod_dir, os.path.basename(src))
         shutil.copy2(src, dst)
         subprocess.run([args.strip, "--strip-debug", dst], check=True)
+        subprocess.run([sign_file, "sha256", key_pem, key_x509, dst], check=True)
+        with open(dst, "rb") as kf:
+            tail = kf.read()
+        if not tail.endswith(b"~Module signature appended~\n") or b"intree=Y\0" not in tail:
+            raise RuntimeError(f"Module signature or intree check failed for vendor_dlkm module {os.path.basename(dst)}")
 
     gki_sv = "/tmp/ci_vdlkm_gki.symvers"
     with open(os.path.join(args.kout, "Module.symvers")) as rf, open(gki_sv, "w") as wf:

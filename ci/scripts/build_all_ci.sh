@@ -181,7 +181,8 @@ cp -f "$ASSETS/gki_7310.config" "$OUT/.config"
   --enable IP_NF_TARGET_TTL \
   --enable IP6_NF_TARGET_HL \
   --enable NETFILTER_XT_TARGET_HL \
-  --enable NOMOUNT
+  --enable NOMOUNT \
+  --disable IKCONFIG_PROC
 
 case "$VARIANT" in
   bakasu)
@@ -199,7 +200,7 @@ case "$VARIANT" in
       --enable KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
       --enable KSU_SUSFS_OPEN_REDIRECT \
       --enable KSU_SUSFS_SUS_MAP \
-      --disable KSU_SUSFS_PRIORITY_UID_FILTER \
+      --enable KSU_SUSFS_PRIORITY_UID_FILTER \
       --enable KSU_MULTI_MANAGER_SUPPORT \
       --disable OPLUS_COS_COMPAT
     VAR_LABEL="BakaSU-SUSFS"
@@ -219,7 +220,7 @@ case "$VARIANT" in
       --enable KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
       --enable KSU_SUSFS_OPEN_REDIRECT \
       --enable KSU_SUSFS_SUS_MAP \
-      --disable KSU_SUSFS_PRIORITY_UID_FILTER \
+      --enable KSU_SUSFS_PRIORITY_UID_FILTER \
       --enable KSU_MULTI_MANAGER_SUPPORT \
       --enable OPLUS_COS_COMPAT
     VAR_LABEL="ColorOS-BakaSU-SUSFS"
@@ -305,11 +306,11 @@ esac
 echo "=== Phase 2: Build GKI Image & in-tree modules ($VAR_LABEL / $LTO_SUFFIX, j=$BUILD_JOBS) ==="
 print_stats "Phase 2 start"
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j"$BUILD_JOBS" \
+  KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox -j"$BUILD_JOBS" \
   Image
 print_stats "Phase 2 Image done"
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla -j"$BUILD_JOBS" \
+  KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox -j"$BUILD_JOBS" \
   modules
 print_stats "Phase 2 end"
 
@@ -338,9 +339,10 @@ EXPECTED_KREL="7.3.11${LOCALVERSION}"
 
 echo "=== Phase 3: Build soc, tapas-extra (incl. stm_nfc_i2c.ko), adsprpc-515 ==="
 print_stats "Phase 3 start"
+export KBUILD_MOD_INTREE=1
 DATAIPA_HDRS="$VENDOR/xiaomi/dataipa-headers/include"
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$SOC" \
-  KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+  KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox \
   NOSTDINC_FLAGS="-nostdinc -I$SOC/include -I$SOC/include/uapi -I$SOC/arch/arm64/include" \
   KCFLAGS="-Wno-error -Werror=incompatible-function-pointer-types -include $SOC/gen/autoconf_vendor.h -I$COMMON -Wno-missing-prototypes -Wno-missing-declarations" \
   modules 2>&1 | tee "$LOGDIR/soc.log"
@@ -348,14 +350,14 @@ find "$SOC" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 find "$SOC" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
 
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/tapas-extra" \
-  SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+  SOC="$SOC" KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types" modules 2>&1 | tee "$LOGDIR/tapas_extra.log"
 find "$VENDOR/tapas-extra" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
 find "$VENDOR/tapas-extra" -type f \( -name '*.o' -o -name '*.a' -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \) -delete
 
 run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$BUILD_JOBS" M="$VENDOR/xiaomi/adsprpc-515" \
-  SOC="$SOC" KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+  SOC="$SOC" KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox \
   KBUILD_EXTRA_SYMBOLS="$SOC/Module.symvers" \
   KCFLAGS="-Werror=incompatible-function-pointer-types -include $ASSETS/tp-autoconf.h" modules 2>&1 | tee "$LOGDIR/adsprpc.log"
 find "$VENDOR/xiaomi/adsprpc-515" -name '*.ko' -exec cp -f {} "$PAYLOAD/" \;
@@ -405,7 +407,7 @@ for entry in "${REPOS[@]}"; do
   NOSTD_PRE="-nostdinc -I$DATAIPA_HDRS -I$DATAIPA_HDRS/uapi -I$SOC/include -I$SOC/include/uapi"
   if ! LLD_THREADS="$TP_LLD_THREADS" run_nice make -C "$COMMON" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$D" -j"$TP_JOBS" modules \
     KERNEL_SRC="$COMMON" KERNEL_ROOT="$COMMON" \
-    KBUILD_BUILD_USER=root KBUILD_BUILD_HOST=sanketrohilla \
+    KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=cronox \
     CONFIG_ARCH_KHAJE=y KBUILD_EXTRA_SYMBOLS="$SYMS" \
     NOSTDINC_FLAGS="$NOSTD_PRE$EI" \
     KCFLAGS="-Wno-error -include $TPCONF $TP_UFLAGS $defs" $vars > "$LOGDIR/$name.log" 2>&1; then
@@ -435,6 +437,7 @@ for k in "$PAYLOAD"/*.ko "$TPMODS"/*.ko; do
     "$KREL"\ *) ;;
     *) echo "FAIL vermagic in $k: $vm" >&2; exit 1 ;;
   esac
+  [ "$(modinfo -F intree "$k")" = "Y" ] || { echo "FAIL missing intree=Y in $k" >&2; exit 1; }
 done
 
 echo "=== Phase 6: Stage 1 + Stage 2 + AnyKernel3 Packaging ($VAR_LABEL / $LTO_SUFFIX) ==="
