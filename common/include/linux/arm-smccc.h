@@ -678,7 +678,36 @@ asmlinkage void __arm_smccc_hvc(unsigned long a0, unsigned long a1,
  * We have an output list that is not necessarily used, and GCC feels
  * entitled to optimise the whole sequence away. "volatile" is what
  * makes it stick.
+ *
+ * On arm64, firmware (e.g. QTI TZ under SMCCC v1.1) may zero/clobber
+ * caller-saved scratch registers x4-x17 across SMC/HVC calls. Declare r4-r7
+ * as outputs alongside r0-r3 and clobber x8-x17 so the compiler never keeps
+ * live pointers/addresses across __arm_smccc_1_1().
  */
+#ifdef CONFIG_ARM64
+#define __arm_smccc_1_1(inst, ...)					\
+	do {								\
+		register unsigned long r0 asm("r0");			\
+		register unsigned long r1 asm("r1");			\
+		register unsigned long r2 asm("r2");			\
+		register unsigned long r3 asm("r3");			\
+		register unsigned long r4 asm("r4");			\
+		register unsigned long r5 asm("r5");			\
+		register unsigned long r6 asm("r6");			\
+		register unsigned long r7 asm("r7");			\
+		CONCATENATE(__declare_arg_,				\
+			    COUNT_ARGS(__VA_ARGS__))(__VA_ARGS__);	\
+		asm volatile(inst "\n" :				\
+			     "=r" (r0), "=r" (r1), "=r" (r2), "=r" (r3),\
+			     "=r" (r4), "=r" (r5), "=r" (r6), "=r" (r7)	\
+			     : CONCATENATE(__constraint_read_,		\
+					   COUNT_ARGS(__VA_ARGS__))	\
+			     : "x8", "x9", "x10", "x11", "x12", "x13",	\
+			       "x14", "x15", "x16", "x17", "memory");	\
+		if (___res)						\
+			*___res = (typeof(*___res)){r0, r1, r2, r3};	\
+	} while (0)
+#else
 #define __arm_smccc_1_1(inst, ...)					\
 	do {								\
 		register unsigned long r0 asm("r0");			\
@@ -695,6 +724,7 @@ asmlinkage void __arm_smccc_hvc(unsigned long a0, unsigned long a1,
 		if (___res)						\
 			*___res = (typeof(*___res)){r0, r1, r2, r3};	\
 	} while (0)
+#endif
 
 /*
  * arm_smccc_1_1_smc() - make an SMCCC v1.1 compliant SMC call
