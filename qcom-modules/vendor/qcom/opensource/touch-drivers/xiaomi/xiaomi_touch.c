@@ -148,8 +148,8 @@ int xiaomitouch_register_modedata(struct xiaomi_touch_interface *data)
 {
 	int ret = 0;
 	struct xiaomi_touch_interface *touch_data = NULL;
-	if (!touch_pdata)
-		ret = -ENOMEM;
+	if (!touch_pdata || !touch_pdata->touch_data)
+		return -ENODEV;
 	touch_data = touch_pdata->touch_data;
 	pr_info("%s\n", __func__);
 	mutex_lock(&xiaomi_touch_dev.mutex);
@@ -255,6 +255,14 @@ static int xiaomi_touch_probe(struct platform_device *pdev)
 		pr_err("%s create misc device err:%d\n", __func__, ret);
 		goto parse_dt_err;
 	}
+	pdata->touch_data = (struct xiaomi_touch_interface *)kzalloc(sizeof(struct xiaomi_touch_interface), GFP_KERNEL);
+	if (pdata->touch_data == NULL) {
+		ret = -ENOMEM;
+		pr_err("%s alloc mem for touch_data\n", __func__);
+		goto data_mem_err;
+	}
+	pdata->device = &xiaomi_touch_dev;
+	touch_pdata = pdata;
 	if (!xiaomi_touch_dev.class)
 		xiaomi_touch_dev.class = class_create("touch");
 	if (!xiaomi_touch_dev.class) {
@@ -267,15 +275,7 @@ static int xiaomi_touch_probe(struct platform_device *pdev)
 		pr_err("%s create device dev err\n", __func__);
 		goto device_create_err;
 	}
-	pdata->touch_data = (struct xiaomi_touch_interface *)kzalloc(sizeof(struct xiaomi_touch_interface), GFP_KERNEL);
-	if (pdata->touch_data == NULL) {
-		ret = -ENOMEM;
-		pr_err("%s alloc mem for touch_data\n", __func__);
-		goto data_mem_err;
-	}
-	pdata->device = &xiaomi_touch_dev;
 	dev_set_drvdata(xiaomi_touch_dev.dev, pdata);
-	touch_pdata = pdata;
 	xiaomi_touch_dev.attrs.attrs = touch_attr_group;
 	ret = sysfs_create_group(&xiaomi_touch_dev.dev->kobj, &xiaomi_touch_dev.attrs);
 	if (ret) {
@@ -286,14 +286,16 @@ static int xiaomi_touch_probe(struct platform_device *pdev)
 	pr_info("%s over\n", __func__);
 	return ret;
 
-	sys_group_err:
+sys_group_err:
+	device_destroy(xiaomi_touch_dev.class, 'T');
+device_create_err:
+	class_destroy(xiaomi_touch_dev.class);
+	xiaomi_touch_dev.class = NULL;
+class_create_err:
+	touch_pdata = NULL;
 	kfree(pdata->touch_data);
 	pdata->touch_data = NULL;
 data_mem_err:
-	device_destroy(xiaomi_touch_dev.class, 0);
-device_create_err:
-	class_destroy(xiaomi_touch_dev.class);
-class_create_err:
 	misc_deregister(&xiaomi_touch_dev.misc_dev);
 parse_dt_err:
 	pr_err("%s fail!\n", __func__);

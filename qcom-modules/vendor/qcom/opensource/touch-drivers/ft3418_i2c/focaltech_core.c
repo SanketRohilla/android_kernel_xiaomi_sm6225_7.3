@@ -984,11 +984,11 @@ static int fts_power_source_init(struct fts_ts_data *ts_data)
     }
    */
 
-   if (gpio_is_valid(ts_data->pdata->avdd_gpio)) {
+    if (gpio_is_valid(ts_data->pdata->avdd_gpio)) {
         ret = gpio_request(ts_data->pdata->avdd_gpio, "fts_avdd_gpio");
         if (ret) {
             FTS_ERROR("[GPIO]vdd gpio avdd failed");
-            goto err_avdd_gpio_dir;
+            return ret;
         }
     }
 	
@@ -1016,15 +1016,8 @@ static int fts_power_source_init(struct fts_ts_data *ts_data)
         FTS_ERROR("fail to enable power(regulator)");
     }
 
-	FTS_FUNC_EXIT();
-		return 0;
-
-	err_avdd_gpio_dir:
-		if (gpio_is_valid(ts_data->pdata->avdd_gpio))
-			gpio_free(ts_data->pdata->avdd_gpio);
-
     FTS_FUNC_EXIT();
-    return ret;
+    return 0;
 }
 
 static void fts_gesture_vcc_release(struct fts_ts_data *ts_data)
@@ -1296,9 +1289,12 @@ static void fts_suspend_work(struct work_struct *work)
 
 static int fts_drm_check_dt(struct device_node *np, struct drm_panel **out_panel)
 {
+    static int defer_count = 0;
     int i = 0;
     int count = 0;
     struct device_node *node = NULL;
+    struct device_node *parent = NULL;
+    struct device_node *sib = NULL;
     struct drm_panel *panel = ERR_PTR(-ENODEV);
 
     *out_panel = NULL;
@@ -1311,16 +1307,42 @@ static int fts_drm_check_dt(struct device_node *np, struct drm_panel **out_panel
         if (!node)
             continue;
         panel = of_drm_find_panel(node);
-        of_node_put(node);
         if (!IS_ERR(panel)) {
+            of_node_put(node);
             *out_panel = panel;
             FTS_INFO("find drm_panel successfully");
             return 0;
         }
+
+        /*
+         * If msm_drm has already registered a sibling panel (e.g. IPS/swapped
+         * display where bootloader bound a different panel node), do not loop
+         * -EPROBE_DEFER forever: bind to that active sibling panel and probe I2C.
+         */
+        parent = of_get_parent(node);
+        of_node_put(node);
+        if (parent) {
+            for_each_child_of_node(parent, sib) {
+                struct drm_panel *sib_panel = of_drm_find_panel(sib);
+                if (!IS_ERR(sib_panel)) {
+                    of_node_put(sib);
+                    of_node_put(parent);
+                    *out_panel = sib_panel;
+                    FTS_INFO("sibling drm_panel active; proceeding with IPS/fallback touch probe");
+                    return 0;
+                }
+            }
+            of_node_put(parent);
+        }
     }
 
-    FTS_INFO("drm_panel not ready (%ld), deferring probe", PTR_ERR(panel));
-    return -EPROBE_DEFER;
+    if (defer_count++ < 20) {
+        FTS_INFO("drm_panel not ready (%ld), deferring probe (%d/20)", PTR_ERR(panel), defer_count);
+        return -EPROBE_DEFER;
+    }
+
+    FTS_INFO("no matching drm_panel after retries; proceeding with panel-optional I2C probe");
+    return 0;
 }
 
 static void fts_ts_panel_notifier_callback(enum panel_event_notifier_tag tag,
@@ -1628,7 +1650,7 @@ static int fts_ts_probe_entry(struct fts_ts_data *ts_data)
     ret = fts_get_ic_information(ts_data);
     if (ret) {
         FTS_ERROR("not focal IC, unregister driver");
-        goto err_irq_req;
+        goto err_ic_info;
     }
 
     ret = fts_create_apk_debug_channel(ts_data);
@@ -1772,8 +1794,9 @@ err_class_create:
 	ts_data->fts_tp_class = NULL;
 err_irq_req:
 #if FTS_POWER_SOURCE_CUST_EN
-err_power_init:
+err_ic_info:
     fts_power_source_exit(ts_data);
+err_power_init:
 #endif
     if (gpio_is_valid(ts_data->pdata->reset_gpio))
         gpio_free(ts_data->pdata->reset_gpio);

@@ -1897,10 +1897,15 @@ static const struct goodix_ts_hw_ops hw_i2c_ops = {
 	.get_capacitance_data = goodix_capacitance_data,
 };
 
+extern int core_module_prob_sate;
+
 static int goodix_drm_check_dt(struct device_node *np, struct drm_panel **out_panel)
 {
+	static int defer_count = 0;
 	int i, count;
 	struct device_node *node = NULL;
+	struct device_node *parent = NULL;
+	struct device_node *sib = NULL;
 	struct drm_panel *panel = ERR_PTR(-ENODEV);
 
 	*out_panel = NULL;
@@ -1916,16 +1921,42 @@ static int goodix_drm_check_dt(struct device_node *np, struct drm_panel **out_pa
 		if (!node)
 			continue;
 		panel = of_drm_find_panel(node);
-		of_node_put(node);
 		if (!IS_ERR(panel)) {
+			of_node_put(node);
 			*out_panel = panel;
 			ts_info("found matching drm_panel");
 			return 0;
 		}
+
+		/*
+		 * If msm_drm already registered a sibling panel (e.g. IPS/swapped
+		 * display), fall back to that active panel so we still probe I2C.
+		 */
+		parent = of_get_parent(node);
+		of_node_put(node);
+		if (parent) {
+			for_each_child_of_node(parent, sib) {
+				struct drm_panel *sib_panel = of_drm_find_panel(sib);
+				if (!IS_ERR(sib_panel)) {
+					of_node_put(sib);
+					of_node_put(parent);
+					*out_panel = sib_panel;
+					ts_info("sibling drm_panel active; proceeding with IPS/fallback touch probe");
+					return 0;
+				}
+			}
+			of_node_put(parent);
+		}
 	}
 
-	ts_info("drm_panel not active/ready (%ld), deferring probe", PTR_ERR(panel));
-	return -EPROBE_DEFER;
+	if (defer_count++ < 20) {
+		ts_info("drm_panel not active/ready (%ld), deferring probe (%d/20)",
+			PTR_ERR(panel), defer_count);
+		return -EPROBE_DEFER;
+	}
+
+	ts_info("no matching drm_panel after retries; proceeding with panel-optional I2C probe");
+	return 0;
 }
 
 static struct platform_device *goodix_pdev;
@@ -1996,6 +2027,13 @@ static int goodix_i2c_probe(struct i2c_client *client)
 	if (r) {
 		ts_err("failed register goodix platform device, %d", r);
 		goto err_pdev;
+	}
+	if (core_module_prob_sate != CORE_MODULE_PROB_SUCCESS) {
+		ts_info("goodix core probe failed (%d), releasing i2c client",
+			core_module_prob_sate);
+		platform_device_unregister(goodix_pdev);
+		i2c_set_clientdata(client, NULL);
+		return -ENODEV;
 	}
 	ts_info("i2c probe out");
 	return r;
