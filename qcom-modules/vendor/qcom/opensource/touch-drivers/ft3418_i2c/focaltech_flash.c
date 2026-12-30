@@ -1904,11 +1904,18 @@ static int fts_get_fw_file_via_request_firmware(struct fts_upgrade *upg)
         return -EINVAL;
     }
 
-    snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
+    snprintf(fwname, FILE_NAME_LENGTH, "%s%s_ft3519t.bin", \
              FTS_FW_NAME_PREX_WITH_REQUEST, \
              upg->module_info->vendor_name);
 
-    ret = request_firmware(&fw, fwname, upg->ts_data->dev);
+    ret = request_firmware_direct(&fw, fwname, upg->ts_data->dev);
+    if (ret != 0) {
+        FTS_INFO("firmware(%s) request fail,ret=%d", fwname, ret);
+        snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
+                 FTS_FW_NAME_PREX_WITH_REQUEST, \
+                 upg->module_info->vendor_name);
+        ret = request_firmware_direct(&fw, fwname, upg->ts_data->dev);
+    }
     if (0 == ret) {
         FTS_INFO("firmware(%s) request successfully", fwname);
         tmpbuf = vmalloc(fw->size);
@@ -1994,7 +2001,7 @@ static int fts_fwupg_get_fw_file(struct fts_upgrade *upg)
 
     FTS_INFO("upgrade fw file len:%d", upg->fw_length);
     if (upg->fw_length < FTS_MIN_LEN) {
-        FTS_ERROR("fw file len(%d) fail", upg->fw_length);
+        FTS_INFO("no valid fw image (len=%d), skipping upgrade", upg->fw_length);
         return -ENODATA;
     }
 
@@ -2033,6 +2040,15 @@ static void fts_fwupg_work(struct work_struct *work)
         return ;
     }
 
+    if (upg->ts_data->ic_info.ids.chip_idh != 0x54 ||
+        (upg->ts_data->ic_info.ids.chip_idl != 0x52 &&
+         upg->ts_data->ic_info.ids.chip_idl != 0x5C)) {
+        FTS_INFO("non-FT3519T chip ID (0x%02x%02x), skipping auto-upgrade",
+                 upg->ts_data->ic_info.ids.chip_idh,
+                 upg->ts_data->ic_info.ids.chip_idl);
+        return ;
+    }
+
     upg->ts_data->fw_loading = 1;
     fts_irq_disable();
 #if FTS_ESDCHECK_EN
@@ -2042,7 +2058,7 @@ static void fts_fwupg_work(struct work_struct *work)
     /* get fw */
     ret = fts_fwupg_get_fw_file(upg);
     if (ret < 0) {
-        FTS_ERROR("get file fail, can't upgrade");
+        FTS_INFO("no firmware image available (%d), skipping auto-upgrade", ret);
     } else {
         /* ic init if have */
         fts_fwupg_init_ic_detail(upg);

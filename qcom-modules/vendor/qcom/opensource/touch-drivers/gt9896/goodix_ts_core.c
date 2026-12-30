@@ -2340,7 +2340,7 @@ static int goodix_ts_probe(struct platform_device *pdev)
 
 	r = goodix_ts_power_on(core_data);
 	if (r < 0)
-		goto out;
+		goto gpio_err;
 
 	/* confirm it's goodix touch dev or not */
 	r = ts_device->hw_ops->dev_confirm(ts_device);
