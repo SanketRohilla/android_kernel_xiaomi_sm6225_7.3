@@ -1928,7 +1928,8 @@ static int goodix_drm_check_dt(struct device_node *np, struct drm_panel **out_pa
 
 		/*
 		 * If msm_drm already registered a sibling panel (e.g. IPS/swapped
-		 * display), fall back to that active panel so we still probe I2C.
+		 * display), fall back to that active panel unless it explicitly
+		 * belongs to FocalTech (shared reset/irq/avdd GPIOs with fts_ts).
 		 */
 		parent = of_get_parent(node);
 		of_node_put(node);
@@ -1936,6 +1937,14 @@ static int goodix_drm_check_dt(struct device_node *np, struct drm_panel **out_pa
 			for_each_child_of_node(parent, sib) {
 				struct drm_panel *sib_panel = of_drm_find_panel(sib);
 				if (!IS_ERR(sib_panel)) {
+					const char *sib_name = of_node_full_name(sib);
+					if (sib_name && strstr(sib_name, "m7_38_0c_0a")) {
+						ts_info("focaltech drm_panel active (%s); skipping goodix probe",
+							sib_name);
+						of_node_put(sib);
+						of_node_put(parent);
+						return -ENODEV;
+					}
 					of_node_put(sib);
 					of_node_put(parent);
 					*out_panel = sib_panel;
@@ -1966,27 +1975,11 @@ static void goodix_pdev_release(struct device *dev)
 	goodix_pdev = NULL;
 }
 
-static int goodix_i2c_probe(struct i2c_client *client)
+static int goodix_i2c_probe_hw(struct i2c_client *client,
+			       struct drm_panel *active_panel)
 {
 	struct goodix_ts_device *ts_device = NULL;
-	struct drm_panel *active_panel = NULL;
 	int r = 0;
-
-	ts_info("goodix_i2c_probe IN");
-
-	r = i2c_check_functionality(client->adapter,
-		I2C_FUNC_I2C);
-	if (!r)
-		return -EIO;
-
-	if (IS_ENABLED(CONFIG_OF) && client->dev.of_node) {
-		r = goodix_drm_check_dt(client->dev.of_node, &active_panel);
-		if (r)
-			return r;
-	} else {
-		ts_err("no valid device tree node found");
-		return -ENODEV;
-	}
 
 	/* ts device data */
 	ts_device = devm_kzalloc(&client->dev,
@@ -2041,6 +2034,34 @@ err_pdev:
 	goodix_pdev = NULL;
 	i2c_set_clientdata(client, NULL);
 	ts_info("i2c probe out, %d", r);
+	return r;
+}
+
+static int goodix_i2c_probe(struct i2c_client *client)
+{
+	struct drm_panel *active_panel = NULL;
+	int r = 0;
+
+	ts_info("goodix_i2c_probe IN");
+
+	r = i2c_check_functionality(client->adapter,
+		I2C_FUNC_I2C);
+	if (!r)
+		return -EIO;
+
+	if (IS_ENABLED(CONFIG_OF) && client->dev.of_node) {
+		r = goodix_drm_check_dt(client->dev.of_node, &active_panel);
+		if (r)
+			return r;
+	} else {
+		ts_err("no valid device tree node found");
+		return -ENODEV;
+	}
+
+	/* Serialize shared GPIO acquisition against focaltech_fts_i2c on IPS/fallback panels. */
+	xiaomi_touch_probe_lock();
+	r = goodix_i2c_probe_hw(client, active_panel);
+	xiaomi_touch_probe_unlock();
 	return r;
 }
 

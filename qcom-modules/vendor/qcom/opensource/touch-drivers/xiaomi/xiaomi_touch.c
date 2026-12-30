@@ -7,6 +7,19 @@
 
 #include "xiaomi_touch.h"
 static struct xiaomi_touch_pdata *touch_pdata;
+static DEFINE_MUTEX(xiaomi_touch_probe_mutex);
+
+void xiaomi_touch_probe_lock(void)
+{
+	mutex_lock(&xiaomi_touch_probe_mutex);
+}
+EXPORT_SYMBOL(xiaomi_touch_probe_lock);
+
+void xiaomi_touch_probe_unlock(void)
+{
+	mutex_unlock(&xiaomi_touch_probe_mutex);
+}
+EXPORT_SYMBOL(xiaomi_touch_probe_unlock);
 static int xiaomi_touch_dev_open(struct inode *inode, struct file *file)
 {
 	struct xiaomi_touch *dev = NULL;

@@ -83,4 +83,7 @@ extern int update_palm_sensor_value(int value);
 
 int xiaomitouch_register_modedata(struct xiaomi_touch_interface *data);
 
+extern void xiaomi_touch_probe_lock(void);
+extern void xiaomi_touch_probe_unlock(void);
+
 #endif

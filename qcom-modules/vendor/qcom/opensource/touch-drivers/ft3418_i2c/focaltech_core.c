@@ -1317,7 +1317,8 @@ static int fts_drm_check_dt(struct device_node *np, struct drm_panel **out_panel
         /*
          * If msm_drm has already registered a sibling panel (e.g. IPS/swapped
          * display where bootloader bound a different panel node), do not loop
-         * -EPROBE_DEFER forever: bind to that active sibling panel and probe I2C.
+         * -EPROBE_DEFER forever unless that panel explicitly belongs to Goodix
+         * (shared reset/irq/avdd GPIOs with gt9896).
          */
         parent = of_get_parent(node);
         of_node_put(node);
@@ -1325,6 +1326,14 @@ static int fts_drm_check_dt(struct device_node *np, struct drm_panel **out_panel
             for_each_child_of_node(parent, sib) {
                 struct drm_panel *sib_panel = of_drm_find_panel(sib);
                 if (!IS_ERR(sib_panel)) {
+                    const char *sib_name = of_node_full_name(sib);
+                    if (sib_name && strstr(sib_name, "m7_38_0c_0b")) {
+                        FTS_INFO("goodix drm_panel active (%s); skipping focaltech probe",
+                                 sib_name);
+                        of_node_put(sib);
+                        of_node_put(parent);
+                        return -ENODEV;
+                    }
                     of_node_put(sib);
                     of_node_put(parent);
                     *out_panel = sib_panel;
@@ -1567,37 +1576,9 @@ static void fts_ts_late_resume(struct early_suspend *handler)
 }
 #endif
 
-static int fts_ts_probe_entry(struct fts_ts_data *ts_data)
+static int fts_ts_probe_hw(struct fts_ts_data *ts_data)
 {
     int ret = 0;
-    int pdata_size = sizeof(struct fts_ts_platform_data);
-
-    FTS_FUNC_ENTER();
-    FTS_INFO("%s", FTS_DRIVER_VERSION);
-    ts_data->pdata = kzalloc(pdata_size, GFP_KERNEL);
-    if (!ts_data->pdata) {
-        FTS_ERROR("allocate memory for platform_data fail");
-        return -ENOMEM;
-    }
-
-    if (ts_data->dev->of_node) {
-        ret = fts_parse_dt(ts_data->dev, ts_data->pdata);
-        if (ret)
-            FTS_ERROR("device-tree parse fail");
-
-        ret = fts_drm_check_dt(ts_data->dev->of_node, &ts_data->active_panel);
-        if (ret) {
-            kfree_safe(ts_data->pdata);
-            return ret;
-        }
-    } else {
-        if (ts_data->dev->platform_data) {
-            memcpy(ts_data->pdata, ts_data->dev->platform_data, pdata_size);
-        } else {
-            FTS_ERROR("platform_data is null");
-            return -ENODEV;
-        }
-    }
 
     ts_data->ts_workqueue = create_singlethread_workqueue("fts_wq");
     if (!ts_data->ts_workqueue) {
@@ -1816,6 +1797,46 @@ err_bus_init:
     kfree_safe(ts_data->pdata);
 
     FTS_FUNC_EXIT();
+    return ret;
+}
+
+static int fts_ts_probe_entry(struct fts_ts_data *ts_data)
+{
+    int ret = 0;
+    int pdata_size = sizeof(struct fts_ts_platform_data);
+
+    FTS_FUNC_ENTER();
+    FTS_INFO("%s", FTS_DRIVER_VERSION);
+    ts_data->pdata = kzalloc(pdata_size, GFP_KERNEL);
+    if (!ts_data->pdata) {
+        FTS_ERROR("allocate memory for platform_data fail");
+        return -ENOMEM;
+    }
+
+    if (ts_data->dev->of_node) {
+        ret = fts_parse_dt(ts_data->dev, ts_data->pdata);
+        if (ret)
+            FTS_ERROR("device-tree parse fail");
+
+        ret = fts_drm_check_dt(ts_data->dev->of_node, &ts_data->active_panel);
+        if (ret) {
+            kfree_safe(ts_data->pdata);
+            return ret;
+        }
+    } else {
+        if (ts_data->dev->platform_data) {
+            memcpy(ts_data->pdata, ts_data->dev->platform_data, pdata_size);
+        } else {
+            FTS_ERROR("platform_data is null");
+            kfree_safe(ts_data->pdata);
+            return -ENODEV;
+        }
+    }
+
+    /* Serialize shared GPIO acquisition against goodix_ts_9896 on IPS/fallback panels. */
+    xiaomi_touch_probe_lock();
+    ret = fts_ts_probe_hw(ts_data);
+    xiaomi_touch_probe_unlock();
     return ret;
 }
 
