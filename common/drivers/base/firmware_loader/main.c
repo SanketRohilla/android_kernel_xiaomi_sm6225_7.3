@@ -494,29 +494,30 @@ static int firmware_param_path_set(const char *val, const struct kernel_param *k
 	int i;
 	char *path, *end;
 
+	memset(fw_path_para, 0, sizeof(fw_path_para));
 	strscpy(strpath, val, sizeof(strpath));
-	/* Remove leading and trailing spaces from path */
+	/* Remove leading and trailing whitespace/newlines from path */
 	path = strim(strpath);
-	for (i = 0; path && i < CUSTOM_FW_PATH_COUNT; i++) {
+	for (i = 0; path && *path && i < CUSTOM_FW_PATH_COUNT; ) {
+		char *tok;
+		size_t len;
+
 		end = strchr(path, ',');
-
-		/* Skip continuous token case, for example ',,,' */
-		if (end == path) {
-			i--;
-			path = ++end;
-			continue;
-		}
-
 		if (end != NULL)
 			*end = '\0';
-		else {
-			/* end of the string reached and no other tockens ','  */
-			strscpy(fw_path_para[i], path, PATH_SIZE);
-			break;
+
+		tok = strim(path);
+		if (*tok != '\0') {
+			strscpy(fw_path_para[i], tok, PATH_SIZE);
+			len = strlen(fw_path_para[i]);
+			while (len > 0 && fw_path_para[i][len - 1] == '\n')
+				fw_path_para[i][--len] = '\0';
+			i++;
 		}
 
-		strscpy(fw_path_para[i], path, PATH_SIZE);
-		path = ++end;
+		if (end == NULL)
+			break;
+		path = end + 1;
 	}
 
 	return 0;

@@ -117,7 +117,7 @@ static write_op_fn orig_context_write, orig_access_write;
 #define ksu_task_security_struct cred_security_struct
 #endif
 
-static ssize_t my_write_context(struct file *file, char *buf, size_t size)
+static ssize_t __nocfi my_write_context(struct file *file, char *buf, size_t size)
 {
     // apply to all app uids
     if (likely(current_uid().val < 10000)) {
@@ -181,7 +181,7 @@ static int resolve_access_context_sid(const char *scontext, u32 scontext_len, u3
     return rc;
 }
 
-static ssize_t my_write_access(struct file *file, char *buf, size_t size)
+static ssize_t __nocfi my_write_access(struct file *file, char *buf, size_t size)
 {
     // apply to all app uids
     if (likely(current_uid().val < 10000)) {
@@ -637,7 +637,7 @@ static int security_sidtab_hash_stats_filtered(struct selinux_policy *backup, ch
 typedef typeof(((struct file_operations *)0)->read) sel_read_sidtab_hash_stats_fn;
 static sel_read_sidtab_hash_stats_fn orig_sel_read_sidtab_hash_stats, *sel_read_sidtab_hash_stats_slot;
 
-static ssize_t my_sel_read_sidtab_hash_stats(struct file *filp, char __user *buf, size_t count, loff_t *ppos)
+static ssize_t __nocfi my_sel_read_sidtab_hash_stats(struct file *filp, char __user *buf, size_t count, loff_t *ppos)
 {
     sel_read_sidtab_hash_stats_fn orig_read = READ_ONCE(orig_sel_read_sidtab_hash_stats);
     struct selinux_policy *backup;
@@ -720,7 +720,7 @@ out:
 
 typedef int (*sel_open_handle_status_fn)(struct inode *inode, struct file *filp);
 static sel_open_handle_status_fn orig_sel_open_handle_status, *sel_open_handle_status_slot;
-static int my_sel_open_handle_status(struct inode *inode, struct file *filp)
+static int __nocfi my_sel_open_handle_status(struct inode *inode, struct file *filp)
 {
     int ret = READ_ONCE(orig_sel_open_handle_status)(inode, filp);
     if (ret)
@@ -994,7 +994,6 @@ void __init ksu_selinux_hide_init()
     } else {
         static_key_enable(&fake_status_initialize_key.key);
     }
-    hook_selinux_status_open();
 }
 
 void __exit ksu_selinux_hide_exit()
@@ -1483,8 +1482,8 @@ static void avd_init(struct selinux_policy *policy, struct av_decision *avd)
     avd->flags = 0;
 }
 
-static void context_struct_compute_av(struct policydb *policydb, struct context *scontext, struct context *tcontext,
-                                      u16 tclass, struct av_decision *avd, struct extended_perms *xperms);
+static void ksu_context_struct_compute_av(struct policydb *policydb, struct context *scontext, struct context *tcontext,
+                                          u16 tclass, struct av_decision *avd, struct extended_perms *xperms);
 
 /*
  * security_boundary_permission - drops violated permissions
@@ -1520,7 +1519,7 @@ static void __nocfi type_attribute_bounds_av(struct policydb *policydb, struct c
         tcontextp = &lo_tcontext;
     }
 
-    context_struct_compute_av(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
+    ksu_context_struct_compute_av(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
 
     masked = ~lo_avd.allowed & avd->allowed;
 
@@ -1718,8 +1717,8 @@ static int constraint_expr_eval(struct policydb *policydb, struct context *scont
  * Compute access vectors and extended permissions based on a context
  * structure pair for the permissions in a particular class.
  */
-static void context_struct_compute_av(struct policydb *policydb, struct context *scontext, struct context *tcontext,
-                                      u16 tclass, struct av_decision *avd, struct extended_perms *xperms)
+static void ksu_context_struct_compute_av(struct policydb *policydb, struct context *scontext, struct context *tcontext,
+                                          u16 tclass, struct av_decision *avd, struct extended_perms *xperms)
 {
     struct constraint_node *constraint;
     struct role_allow *ra;
@@ -1897,7 +1896,7 @@ static int __nocfi security_compute_av_user_with_policy(struct selinux_policy *p
     if (context_struct_compute_av_fn) {
         context_struct_compute_av_fn(policydb, scontext, tcontext, tclass, avd, NULL);
     } else {
-        context_struct_compute_av(policydb, scontext, tcontext, tclass, avd, NULL);
+        ksu_context_struct_compute_av(policydb, scontext, tcontext, tclass, avd, NULL);
     }
 out:
     rcu_read_unlock();
