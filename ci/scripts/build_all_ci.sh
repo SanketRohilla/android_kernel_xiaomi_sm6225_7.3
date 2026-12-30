@@ -182,7 +182,7 @@ cp -f "$ASSETS/gki_7310.config" "$OUT/.config"
   --enable IP6_NF_TARGET_HL \
   --enable NETFILTER_XT_TARGET_HL \
   --enable NOMOUNT \
-  --disable IKCONFIG_PROC
+  --enable IKCONFIG_PROC
 
 case "$VARIANT" in
   bakasu)
