@@ -30,7 +30,7 @@ on:
       localversion:
         description: "Kernel LOCALVERSION suffix (clean for Android 13-18+ libvintf compatibility)"
         required: true
-        default: "-cronoxremix-v1.0"
+        default: "-CronoXRemix-Legacy"
         type: string
       gki_run_id:
         description: "Optional CI run ID with out-gki-* artifacts to skip Stage 1 rebuild"

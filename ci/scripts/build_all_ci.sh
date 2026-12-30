@@ -6,7 +6,7 @@ set -euo pipefail
 #   CI_ROOT          Path to ci/ (scripts/, assets/, ak3_template/, docs/)
 #   VARIANT          "bakasu" (default), "noksu", "cos", "cos-noksu", "ksunext", or "cos-ksunext"
 #   LTO_MODE         "full" (default), "thin", or "none"
-#   LOCALVERSION     e.g. "-cronoxremix-v1.0"
+#   LOCALVERSION     e.g. "-CronoXRemix-Legacy"
 #   CLANG_BIN        Path to clang-r584948c/bin
 #   KBUILD_TOOLS_BIN Path to linux_musl-x86/bin (pahole v1.27, mkfs.erofs 1.8.3, fsck.erofs, avbtool)
 #   MAKE43_BIN       Path to GNU Make 4.3 bin dir
@@ -27,7 +27,7 @@ OUT_DIR="${OUT_DIR:-$WS_ROOT/out-release}"
 
 VARIANT="${VARIANT:-bakasu}"
 LTO_MODE="${LTO_MODE:-full}"
-LOCALVERSION="${LOCALVERSION:--cronoxremix-v1.0}"
+LOCALVERSION="${LOCALVERSION:--CronoXRemix-Legacy}"
 STAGE="${STAGE:-all}"
 if [ "$LOCALVERSION" = "-android18-8-gauto" ] || [ "$LOCALVERSION" = "-android18-8" ]; then
   GSHA="$(git -C "$WS_ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo '000000000000')"

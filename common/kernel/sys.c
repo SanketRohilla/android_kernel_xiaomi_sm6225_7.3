@@ -1395,7 +1395,7 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	 */
 	if (!strcmp(current->comm, "netbpfload") ||
 	    !strcmp(current->comm, "bpfloader"))
-		strscpy(tmp.release, "6.18.67-cronoxremix-v1.0",
+		strscpy(tmp.release, "6.18.67-CronoXRemix-Legacy",
 			sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
