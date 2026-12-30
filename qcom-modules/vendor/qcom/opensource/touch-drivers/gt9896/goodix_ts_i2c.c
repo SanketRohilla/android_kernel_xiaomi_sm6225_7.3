@@ -1897,8 +1897,6 @@ static const struct goodix_ts_hw_ops hw_i2c_ops = {
 	.get_capacitance_data = goodix_capacitance_data,
 };
 
-extern int core_module_prob_sate;
-
 static int goodix_drm_check_dt(struct device_node *np, struct drm_panel **out_panel)
 {
 	static int defer_count = 0;
