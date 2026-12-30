@@ -52,11 +52,6 @@ static int goodix_ts_suspend(struct goodix_ts_core *core_data);
 static int goodix_ts_resume(struct goodix_ts_core *core_data);
 
 struct goodix_module goodix_modules;
-
-#define CORE_MODULE_UNPROBED     0
-#define CORE_MODULE_PROB_SUCCESS 1
-#define CORE_MODULE_PROB_FAILED -1
-#define CORE_MODULE_REMOVED     -2
 int core_module_prob_sate = CORE_MODULE_UNPROBED;
 
 #define GTP_VTG_MIN_UV                      2800000

@@ -104,6 +104,12 @@ struct goodix_module {
 	struct goodix_ts_core *core_data;
 };
 
+#define CORE_MODULE_UNPROBED     0
+#define CORE_MODULE_PROB_SUCCESS 1
+#define CORE_MODULE_PROB_FAILED -1
+#define CORE_MODULE_REMOVED     -2
+extern int core_module_prob_sate;
+
 /*
  * struct goodix_ts_board_data -  board data
  * @avdd_name: name of analoy regulator
