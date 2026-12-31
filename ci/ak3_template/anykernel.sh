@@ -35,6 +35,15 @@ PATCH_VBMETA_FLAG=auto;
 . tools/ak3-core.sh;
 
 ### Pre-flight safety checks BEFORE touching any partition
+# Abort cleanly before touching boot/vendor_boot if flashed from a live Android Kernel Manager app.
+if [ ! -f /etc/recovery.fstab ] && [ ! -d /twres ] && [ -e /system/framework/framework-res.apk ]; then
+  ui_print " "
+  ui_print "ERROR: Flashing from an in-OS Kernel Manager is NOT supported!"
+  ui_print "Reason: Android locks dynamic super/vendor_dlkm while booted,"
+  ui_print "which would break Stage-1/Stage-2 module matching and cause fastboot."
+  ui_print "Please flash this ZIP in OrangeFox/TWRP recovery instead."
+  abort "Aborting safely — zero partitions were modified."
+fi
 ui_print "- Running pre-flight checks (slot $SLOT)..."
 [ "$SLOT" ] || abort "Unable to detect active slot! Aborting..."
 if [ ! -f "$AKHOME/Image" ] && [ -f "$AKHOME/boot-files/Image" ]; then
